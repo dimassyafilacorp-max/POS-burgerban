@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin & Restock - Burgerban</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #10b981;
+      --primary-hover: #059669;
+      --bg-main: #f3f4f6;
+      --surface: #ffffff;
+      --text-dark: #1f2937;
+      --text-muted: #6b7280;
+      --border: #e5e7eb;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background-color: var(--bg-main); color: var(--text-dark); min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* TOP NAVBAR */
+    .topbar {
+      background: var(--surface);
+      height: 56px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 15px; font-weight: 800; font-size: 18px; color: var(--primary); }
+    .topbar-nav { display: flex; gap: 8px; font-size: 13px; font-weight: 600; }
+    .topbar-nav a { text-decoration: none; color: var(--text-muted); padding: 6px 12px; border-radius: 20px; transition: 0.2s; }
+    .topbar-nav a:hover, .topbar-nav a.active { color: var(--primary-hover); background: #d1fae5; }
+    .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+    .user-badge { background: #f3f4f6; padding: 6px 12px; border-radius: 20px; font-weight: 600; }
+    .btn-logout { background: #fee2e2; color: var(--danger); border: none; padding: 6px 12px; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    .btn-logout:hover { background: #fca5a5; }
+
+    /* CONTAINER */
+    .main-container { padding: 24px; max-width: 1400px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 20px; }
+    .page-title { font-size: 20px; font-weight: 800; color: var(--text-dark); }
+
+    /* GRID FORMS */
+    .grid-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    
+    .card {
+      background: var(--surface);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+    }
+    .card-title { font-size: 15px; font-weight: 700; color: var(--text-dark); }
+
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-control {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      transition: 0.2s;
+    }
+    .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1); }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+      padding: 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      border: none;
+      cursor: pointer;
+      transition: 0.2s;
+      margin-top: 5px;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    /* CHART CARD */
+    .chart-card {
+      background: var(--surface);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .chart-container { position: relative; height: 280px; width: 100%; }
+  </style>
+</head>
+<body>
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <span>🍔 BURGERBAN POS</span>
+    </div>
+    <nav class="topbar-nav">
+      <a href="/pos.html">Transaksi</a>
+      <a href="/kds.html" target="_blank">Dapur (KDS)</a>
+      <a href="/laporan.html">Laporan</a>
+      <a href="/admin.html" class="active">Restock</a>
+    </nav>
+    <div class="topbar-right">
+      <span class="user-badge" id="user-display">Admin</span>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <div class="main-container">
+    <div class="page-title">⚙️ Panel Kontrol Admin & Grafik Penjualan</div>
+
+    <!-- FORMS GRID -->
+    <div class="grid-two">
+      <!-- Form Restock Bahan Baku -->
+      <div class="card">
+        <div class="card-title">Tambah Stok Bahan Baku</div>
+        <div class="form-group">
+          <select id="ingredientSelect" class="form-control">
+            <option value="bun">🍞 Roti (Bun)</option>
+            <option value="patty">🥩 Daging (Patty)</option>
+            <option value="cheese">🧀 Keju (Cheese)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <input type="number" id="restockAmount" class="form-control" placeholder="Jumlah Tambah (Pcs)" min="1">
+        </div>
+        <button class="btn-primary" onclick="submitRestock()">TAMBAH STOK</button>
+      </div>
+
+      <!-- Form Tambah Menu Baru -->
+      <div class="card">
+        <div class="card-title">Tambah Menu Makanan Baru</div>
+        <div class="form-group">
+          <input type="text" id="menuId" class="form-control" placeholder="ID Menu (cth: chicken-burger)">
+        </div>
+        <div class="form-group">
+          <input type="text" id="menuName" class="form-control" placeholder="Nama Menu (cth: Crispy Chicken Burger)">
+        </div>
+        <div class="form-group">
+          <input type="number" id="menuPrice" class="form-control" placeholder="Harga (Rp)">
+        </div>
+        <button class="btn-primary" onclick="submitNewMenu()">SIMPAN MENU BARU</button>
+      </div>
+    </div>
+
+    <!-- GRAFIK TREN PENJUALAN -->
+    <div class="chart-card">
+      <div class="card-title">📈 Grafik Tren Penjualan Harian</div>
+      <div class="chart-container">
+        <canvas id="salesChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const currentRole = localStorage.getItem('role');
+    const currentUsername = localStorage.getItem('username');
+
+    if (!currentRole || currentRole !== 'admin') {
+      alert('Akses khusus Admin!');
+      window.location.href = '/pos.html';
+    } else {
+      document.getElementById('user-display').innerText = `${currentUsername} (${currentRole})`;
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = '/login.html';
+    }
+
+    const socket = io();
+
+    // Chart.js Setup
+    const ctx = document.getElementById('salesChart').getContext('2d');
+    const salesChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'],
+        datasets: [{
+          label: 'Omzet per Transaksi (Rp)',
+          data: [0, 0, 0, 0, 0, 0, 0],
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16, 185, 129, 0.1)',
+          fill: true,
+          tension: 0.3,
+          borderWidth: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
+    });
+
+    socket.on('initial_data', data => {
+      updateChart(data.orders || []);
+    });
+
+    socket.on('new_order', () => {
+      // Re-fetch or update chart logic
+    });
+
+    function updateChart(orders) {
+      if (orders.length === 0) return;
+      const recentTotals = orders.slice(0, 7).reverse().map(o => o.total || 0);
+      const labels = recentTotals.map((_, i) => `Order #${i + 1}`);
+      
+      salesChart.data.labels = labels;
+      salesChart.data.datasets[0].data = recentTotals;
+      salesChart.update();
+    }
+
+    async function submitRestock() {
+      const ingredient = document.getElementById('ingredientSelect').value;
+      const amount = parseInt(document.getElementById('restockAmount').value);
+
+      if (!amount || amount <= 0) return alert('Masukkan jumlah stok yang valid!');
+
+      try {
+        const res = await fetch('/api/inventory/restock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item: ingredient, amount })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert('Stok berhasil ditambahkan!');
+          document.getElementById('restockAmount').value = '';
+        }
+      } catch (e) {
+        alert('Gagal menambah stok.');
+      }
+    }
+
+    async function submitNewMenu() {
+      const id = document.getElementById('menuId').value.trim();
+      const name = document.getElementById('menuName').value.trim();
+      const price = parseFloat(document.getElementById('menuPrice').value);
+
+      if (!id || !name || !price) return alert('Lengkapi seluruh form menu baru!');
+
+      try {
+        const res = await fetch('/api/menu', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, name, price })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert('Menu baru berhasil disimpan!');
+          document.getElementById('menuId').value = '';
+          document.getElementById('menuName').value = '';
+          document.getElementById('menuPrice').value = '';
+        }
+      } catch (e) {
+        alert('Gagal menyimpan menu.');
+      }
+    }
+  </script>
+</body>
+</html>

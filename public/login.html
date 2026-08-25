@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Login - Burgerban Hub</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f8f9fa; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    .login-card { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 320px; }
+    h2 { text-align: center; color: #d62828; margin-bottom: 20px; }
+    input { width: 100%; padding: 10px; margin-bottom: 15px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+    button { width: 100%; padding: 12px; background: #d62828; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; }
+    button:hover { background: #b71c1c; }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <h2>🍔 Burgerban Login</h2>
+    <form id="loginForm">
+      <input type="text" id="username" placeholder="Username (admin / kasir)" required>
+      <input type="password" id="password" placeholder="Password" required>
+      <button type="submit">LOGIN</button>
+    </form>
+  </div>
+
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        
+        const data = await res.json();
+        if (data.success) {
+          localStorage.setItem('role', data.role);
+          localStorage.setItem('username', data.username);
+          
+          if (data.role === 'admin') {
+            window.location.href = '/admin.html';
+          } else {
+            window.location.href = '/pos.html';
+          }
+        } else {
+          alert(data.message || 'Login Gagal');
+        }
+      } catch (err) {
+        alert('Terjadi kesalahan koneksi ke server.');
+      }
+    });
+  </script>
+</body>
+</html>

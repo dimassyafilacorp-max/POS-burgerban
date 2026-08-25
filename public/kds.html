@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dapur (KDS) - Burgerban</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #10b981;
+      --primary-hover: #059669;
+      --bg-main: #f3f4f6;
+      --surface: #ffffff;
+      --text-dark: #1f2937;
+      --text-muted: #6b7280;
+      --border: #e5e7eb;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --accent-blue: #2563eb;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background-color: var(--bg-main); color: var(--text-dark); min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* TOP NAVBAR */
+    .topbar {
+      background: var(--surface);
+      height: 56px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 18px; color: var(--primary); }
+    .topbar-nav { display: flex; gap: 8px; font-size: 13px; font-weight: 600; }
+    .topbar-nav a { text-decoration: none; color: var(--text-muted); padding: 6px 12px; border-radius: 20px; transition: 0.2s; }
+    .topbar-nav a:hover, .topbar-nav a.active { color: var(--primary-hover); background: #d1fae5; }
+    .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 600; }
+    
+    .status-badge {
+      background: #d1fae5;
+      color: var(--primary-hover);
+      padding: 4px 10px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-dot { width: 8px; height: 8px; background: var(--primary); border-radius: 50%; display: inline-block; }
+
+    /* MAIN CONTAINER */
+    .main-container { padding: 20px; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+    .kds-header { display: flex; justify-content: space-between; align-items: center; }
+    .page-title { font-size: 20px; font-weight: 800; color: var(--text-dark); display: flex; align-items: center; gap: 8px; }
+    
+    /* ORDERS GRID */
+    .kds-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    /* KDS TICKET CARD */
+    .ticket-card {
+      background: var(--surface);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.03);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .ticket-card:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(0,0,0,0.06); }
+
+    /* Ticket Card Header */
+    .ticket-header {
+      padding: 12px 16px;
+      background: #f9fafb;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .order-id { font-size: 16px; font-weight: 800; color: var(--text-dark); }
+    .order-type-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #e0e7ff;
+      color: #3730a3;
+    }
+    .order-type-badge.takeaway { background: #fef3c7; color: #92400e; }
+
+    /* Customer Info & Notes */
+    .ticket-sub {
+      padding: 10px 16px;
+      border-bottom: 1px dashed var(--border);
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .customer-name { font-weight: 700; color: var(--text-dark); }
+    .order-note { font-size: 12px; color: var(--danger); background: #fef2f2; padding: 4px 8px; border-radius: 4px; font-weight: 600; }
+
+    /* Items Checklist */
+    .ticket-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    .item-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; }
+    .item-qty { background: #f3f4f6; padding: 2px 8px; border-radius: 6px; font-weight: 800; color: var(--text-dark); }
+
+    /* Ticket Footer & Actions */
+    .ticket-footer { padding: 12px 16px; background: #fafafa; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+    
+    .btn-action {
+      flex: 1;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      border: none;
+      cursor: pointer;
+      transition: 0.2s;
+      text-align: center;
+    }
+    .btn-cook { background: var(--warning); color: white; }
+    .btn-cook:hover { background: #d97706; }
+    .btn-complete { background: var(--primary); color: white; }
+    .btn-complete:hover { background: var(--primary-hover); }
+
+    /* Empty State */
+    .empty-kds {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 60px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      grid-column: 1 / -1;
+      font-size: 15px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <span>🍔 BURGERBAN POS</span>
+    </div>
+    <nav class="topbar-nav">
+      <a href="/pos.html">Transaksi</a>
+      <a href="/kds.html" class="active">Dapur (KDS)</a>
+      <a href="/laporan.html">Laporan</a>
+      <a href="/admin.html">Restock</a>
+    </nav>
+    <div class="topbar-right">
+      <div class="status-badge">
+        <span class="status-dot"></span>
+        <span>Terhubung ke Dapur</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN KDS CONTAINER -->
+  <div class="main-container">
+    <div class="kds-header">
+      <div class="page-title">
+        <span>👨‍🍳 Layar Tampilan Dapur (Kitchen Display System)</span>
+      </div>
+      <div style="font-size: 13px; color: var(--text-muted); font-weight: 600;">
+        Pesanan Aktif: <b id="active-count" style="color: var(--primary-hover);">0</b>
+      </div>
+    </div>
+
+    <!-- TICKET GRID -->
+    <div class="kds-grid" id="kds-container">
+      <div class="empty-kds">
+        🎉 Belum ada pesanan aktif di dapur. Pesanan baru dari kasir akan muncul secara real-time di sini.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+    let kitchenOrders = [];
+
+    socket.on('initial_data', data => {
+      kitchenOrders = (data.orders || []).filter(o => o.status !== 'COMPLETED' && o.status !== 'SELESAI');
+      renderKDS();
+    });
+
+    socket.on('new_order', order => {
+      kitchenOrders.unshift(order);
+      renderKDS();
+      playNotificationSound();
+    });
+
+    socket.on('order_status_changed', ({ orderId, status }) => {
+      if (status === 'COMPLETED' || status === 'SELESAI') {
+        kitchenOrders = kitchenOrders.filter(o => String(o.id) !== String(orderId));
+      } else {
+        const target = kitchenOrders.find(o => String(o.id) === String(orderId));
+        if (target) target.status = status;
+      }
+      renderKDS();
+    });
+
+    function renderKDS() {
+      const container = document.getElementById('kds-container');
+      document.getElementById('active-count').innerText = kitchenOrders.length;
+
+      if (kitchenOrders.length === 0) {
+        container.innerHTML = `
+          <div class="empty-kds">
+            🎉 Belum ada pesanan aktif di dapur. Pesanan baru dari kasir akan muncul secara real-time di sini.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+
+      kitchenOrders.forEach(o => {
+        const isCooking = o.status === 'COOKING' || o.status === 'DIPROSES';
+        const isTakeaway = o.orderType === 'Takeaway';
+
+        const card = document.createElement('div');
+        card.className = 'ticket-card';
+
+        const itemsHtml = (o.items || []).map(item => `
+          <div class="item-row">
+            <span>${item.name}</span>
+            <span class="item-qty">x${item.quantity}</span>
+          </div>
+        `).join('');
+
+        card.innerHTML = `
+          <div class="ticket-header">
+            <span class="order-id">#${o.id}</span>
+            <span class="order-type-badge ${isTakeaway ? 'takeaway' : ''}">${o.orderType || 'Dine-In'}</span>
+          </div>
+
+          <div class="ticket-sub">
+            <div class="customer-name">👤 ${o.customerName || 'Pelanggan'}</div>
+            ${o.notes ? `<div class="order-note">📝 Catatan: ${o.notes}</div>` : ''}
+          </div>
+
+          <div class="ticket-body">
+            ${itemsHtml}
+          </div>
+
+          <div class="ticket-footer">
+            ${!isCooking ? `
+              <button class="btn-action btn-cook" onclick="updateStatus('${o.id}', 'COOKING')">🔥 MASAK</button>
+            ` : ''}
+            <button class="btn-action btn-complete" onclick="updateStatus('${o.id}', 'COMPLETED')">✅ SELESAI</button>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    function updateStatus(orderId, newStatus) {
+      socket.emit('change_order_status', { orderId, status: newStatus });
+    }
+
+    function playNotificationSound() {
+      try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.frequency.value = 587.33; // D5
+        gain.gain.setValueAtTime(0.1, audioContext.currentTime);
+        osc.start();
+        osc.stop(audioContext.currentTime + 0.3);
+      } catch (e) {
+        console.log('Audio error:', e);
+      }
+    }
+  </script>
+</body>
+</html>
