@@ -11,9 +11,9 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: "*" } });
 
-let db;
+let db = null;
 
-// 1. Konfigurasi Session Storage
+// 1. Konfigurasi Session Storage yang Aman untuk Serverless Context
 app.use(session({
   secret: process.env.SESSION_SECRET || 'burgerban-super-secret-key-2026',
   resave: false,
@@ -27,7 +27,7 @@ app.use(session({
 
 app.use(express.json());
 
-// Mengarahkan static files ke folder 'public'
+// Mengarahkan static files ke folder 'public' di luar folder 'api'
 app.use(express.static(path.join(__dirname, '../public')));
 
 // 2. Inisialisasi Database SQLite & Middleware Inisialisasi
@@ -114,7 +114,7 @@ app.use(async (req, res, next) => {
 
 // Route Utama (Fallback & Static Navigation)
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'login.html'));
+  res.sendFile(path.join(__dirname, '../public', 'login.html'));
 });
 
 // 3. Middleware RBAC (Role-Based Access Control)
@@ -326,7 +326,7 @@ io.on('connection', async (socket) => {
   });
 });
 
-// Running Server (Hanya dijalankan langsung saat bukan di lingkungan Vercel)
+// Running Server (Hanya dijalankan langsung saat lokal)
 if (!process.env.VERCEL) {
   const PORT = process.env.PORT || 5001;
   server.listen(PORT, () => {
