@@ -28,7 +28,7 @@ app.use(session({
 app.use(express.json());
 
 // Mengarahkan static files ke folder 'public'
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, '../public')));
 
 // 2. Inisialisasi Database SQLite & Middleware Inisialisasi
 async function getDB() {
