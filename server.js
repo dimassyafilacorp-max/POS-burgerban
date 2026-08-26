@@ -15,37 +15,31 @@ let db;
 
 // 1. Konfigurasi Session Storage
 app.use(session({
-  secret: 'burgerban-super-secret-key-2026',
+  secret: process.env.SESSION_SECRET || 'burgerban-super-secret-key-2026',
   resave: false,
   saveUninitialized: false,
   cookie: { 
-    secure: false, // Set true jika menggunakan HTTPS
+    secure: process.env.NODE_ENV === 'production',
     httpOnly: true,
     maxAge: 8 * 60 * 60 * 1000 // Sesi berlaku 8 Jam
   }
 }));
 
 app.use(express.json());
+
+// Mengarahkan static files ke folder 'public'
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Redirect Root "/" ke "login.html"
-app.get('/', (req, res) => {
-  res.redirect('/login.html');
-});
-
-// Middleware untuk memastikan DB sudah siap
-app.use((req, res, next) => {
+// 2. Inisialisasi Database SQLite & Middleware Inisialisasi
+async function getDB() {
   if (!db) {
-    return res.status(503).json({ success: false, message: 'Server sedang inisialisasi database...' });
-  }
-  next();
-});
+    // Di Vercel Serverless, hanya direktori /tmp yang memiliki akses TULIS (write permission)
+    const dbPath = process.env.VERCEL 
+      ? path.join('/tmp', 'burgerban.db') 
+      : path.join(__dirname, 'burgerban.db');
 
-// 2. Inisialisasi Database SQLite & Start Server
-async function initDBAndServer() {
-  try {
     db = await open({
-      filename: path.join(__dirname, 'burgerban.db'),
+      filename: dbPath,
       driver: sqlite3.Database
     });
 
@@ -76,7 +70,7 @@ async function initDBAndServer() {
       );
     `);
 
-    // Otomatis tambahkan kolom createdAt jika database lama belum memilikinya
+    // Tambahkan kolom createdAt jika belum ada (database lama)
     try {
       await db.exec(`ALTER TABLE orders ADD COLUMN createdAt DATETIME DEFAULT CURRENT_TIMESTAMP;`);
     } catch (e) {
@@ -90,7 +84,6 @@ async function initDBAndServer() {
       const hashKasir = await bcrypt.hash('kasir123', 10);
       await db.run('INSERT INTO users VALUES (?, ?, ?)', ['admin', hashAdmin, 'admin']);
       await db.run('INSERT INTO users VALUES (?, ?, ?)', ['kasir', hashKasir, 'kasir']);
-      console.log('✅ Default Users Created: admin/admin123 & kasir/kasir123');
     }
 
     // Inisialisasi Inventoris
@@ -104,20 +97,25 @@ async function initDBAndServer() {
     if (menuCount.count === 0) {
       await db.run("INSERT INTO menu VALUES ('M1', 'Classic Burger', 25000), ('M2', 'Double Cheese Burger', 38000)");
     }
-
-    console.log('✅ Database SQLite Berhasil Dikonfigurasi');
-
-    const PORT = process.env.PORT || 5001;
-    server.listen(PORT, () => {
-      console.log(`🚀 Server Burgerban Hub Berjalan di: http://localhost:${PORT}`);
-    });
-  } catch (err) {
-    console.error('❌ Gagal Inisialisasi Database:', err);
-    process.exit(1);
   }
+  return db;
 }
 
-initDBAndServer();
+// Middleware memastikan Database Siap digunakan di Serverless Context
+app.use(async (req, res, next) => {
+  try {
+    await getDB();
+    next();
+  } catch (err) {
+    console.error('❌ Gagal Inisialisasi DB:', err);
+    res.status(503).json({ success: false, message: 'Server gagal menghubungkan database.' });
+  }
+});
+
+// Route Utama (Fallback & Static Navigation)
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
 
 // 3. Middleware RBAC (Role-Based Access Control)
 function requireAuth(req, res, next) {
@@ -191,12 +189,31 @@ app.get('/api/menu', requireAuth, async (req, res) => {
   }
 });
 
+// REST Endpoint Cadangan untuk Mengambil Data Awal (Cocok untuk Serverless Vercel)
+app.get('/api/initial-data', requireAuth, async (req, res) => {
+  try {
+    const invMap = await getInventoryMap();
+    let rawOrders;
+    try {
+      rawOrders = await db.all('SELECT * FROM orders ORDER BY createdAt DESC LIMIT 15');
+    } catch (err) {
+      rawOrders = await db.all('SELECT * FROM orders ORDER BY rowid DESC LIMIT 15');
+    }
+    const parsedOrders = rawOrders.map(o => ({
+      ...o,
+      items: JSON.parse(o.items)
+    }));
+    res.json({ inventory: invMap, orders: parsedOrders });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Gagal memuat data awal' });
+  }
+});
+
 app.post('/api/orders', requireAuth, async (req, res) => {
   const { customerName, orderType, notes, items, total } = req.body;
   const orderId = 'BB-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 90);
 
   try {
-    // Mulai Transaksi SQLite
     await db.run('BEGIN TRANSACTION');
 
     for (const item of items) {
@@ -225,7 +242,6 @@ app.post('/api/orders', requireAuth, async (req, res) => {
       [orderId, customerName, orderType, notes || '', JSON.stringify(items), total, 'PENDING']
     );
 
-    // Commit Transaksi
     await db.run('COMMIT');
 
     const invMap = await getInventoryMap();
@@ -240,7 +256,6 @@ app.post('/api/orders', requireAuth, async (req, res) => {
   }
 });
 
-// Endpoint HTTP REST API untuk menghapus pesanan
 app.delete('/api/orders/:id', requireAuth, requireRole('admin'), async (req, res) => {
   const { id } = req.params;
   try {
@@ -250,9 +265,7 @@ app.delete('/api/orders/:id', requireAuth, requireRole('admin'), async (req, res
       return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan' });
     }
 
-    // Broadcast ke seluruh client terhubung via Socket.io
     io.emit('order_deleted', { orderId: id });
-
     res.json({ success: true, message: `Pesanan ${id} berhasil dihapus` });
   } catch (err) {
     console.error(`Gagal menghapus order ${id}:`, err);
@@ -273,14 +286,11 @@ app.post('/api/restock', requireAuth, requireRole('admin'), async (req, res) => 
   }
 });
 
-// 6. Socket.io Realtime Server Integration
+// 6. Socket.io Integration
 io.on('connection', async (socket) => {
-  console.log('⚡ Klien terhubung:', socket.id);
-
   try {
     const invMap = await getInventoryMap();
     let rawOrders;
-    
     try {
       rawOrders = await db.all('SELECT * FROM orders ORDER BY createdAt DESC LIMIT 15');
     } catch (err) {
@@ -308,7 +318,6 @@ io.on('connection', async (socket) => {
 
   socket.on('delete_order', async ({ orderId }) => {
     try {
-      console.log(`[DELETE] Menghapus order ${orderId} dari database...`);
       await db.run('DELETE FROM orders WHERE id = ?', [orderId]);
       io.emit('order_deleted', { orderId });
     } catch (e) {
@@ -316,3 +325,14 @@ io.on('connection', async (socket) => {
     }
   });
 });
+
+// Running Server (Hanya dijalankan langsung saat bukan di lingkungan Vercel)
+if (!process.env.VERCEL) {
+  const PORT = process.env.PORT || 5001;
+  server.listen(PORT, () => {
+    console.log(`🚀 Server Burgerban Hub Berjalan di: http://localhost:${PORT}`);
+  });
+}
+
+// Export Express App untuk Vercel Serverless Function
+module.exports = app;
