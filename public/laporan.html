@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Laporan & Presensi - Burgerban</title>
+  <title>Admin & Laporan - Burgerban POS</title>
   <script src="/socket.io/socket.io.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -16,7 +16,7 @@
       --text-muted: #6b7280;
       --border: #e5e7eb;
       --danger: #ef4444;
-      --accent-blue: #2563eb;
+      --badge-restock: #d1fae5;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
@@ -30,96 +30,79 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 20px;
+      padding: 0 24px;
       position: sticky;
       top: 0;
       z-index: 100;
     }
-    .topbar-left { display: flex; align-items: center; gap: 15px; font-weight: 800; font-size: 18px; color: var(--primary); }
-    .topbar-nav { display: flex; gap: 8px; font-size: 13px; font-weight: 600; }
+    .topbar-left { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; color: var(--primary-hover); }
+    .topbar-nav { display: flex; gap: 16px; font-size: 13px; font-weight: 600; }
     .topbar-nav a { text-decoration: none; color: var(--text-muted); padding: 6px 12px; border-radius: 20px; transition: 0.2s; }
-    .topbar-nav a:hover, .topbar-nav a.active { color: var(--primary-hover); background: #d1fae5; }
+    .topbar-nav a:hover, .topbar-nav a.active { color: var(--primary-hover); }
+    .topbar-nav a.nav-badge { background: var(--badge-restock); color: var(--primary-hover); font-weight: 700; }
     .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
-    .user-badge { background: #f3f4f6; padding: 6px 12px; border-radius: 20px; font-weight: 600; }
-    .btn-logout { background: #fee2e2; color: var(--danger); border: none; padding: 6px 12px; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    .user-badge { background: #f3f4f6; padding: 6px 14px; border-radius: 20px; font-weight: 600; color: var(--text-dark); }
+    .btn-logout { background: #fee2e2; color: var(--danger); border: none; padding: 6px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; }
     .btn-logout:hover { background: #fca5a5; }
 
     /* LAYOUT CONTAINER */
     .main-container { padding: 24px; max-width: 1400px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 20px; }
     .page-title { font-size: 20px; font-weight: 800; color: var(--text-dark); display: flex; align-items: center; gap: 10px; }
 
-    /* GRID METRICS & PRESENSI */
-    .grid-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    /* GRID CONTROLS */
+    .grid-two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 768px) { .grid-two { grid-template-columns: 1fr; } }
     
     .card {
       background: var(--surface);
       border-radius: 12px;
       border: 1px solid var(--border);
-      padding: 20px;
+      padding: 24px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       box-shadow: 0 1px 3px rgba(0,0,0,0.02);
     }
-    .card-header { font-size: 14px; font-weight: 700; color: var(--text-muted); margin-bottom: 12px; }
-    .stat-value { font-size: 32px; font-weight: 800; color: var(--primary); margin-bottom: 4px; }
-    .stat-sub { font-size: 13px; color: var(--text-muted); font-weight: 500; margin-bottom: 16px; }
+    .card-title { font-size: 15px; font-weight: 700; color: var(--text-dark); margin-bottom: 16px; }
 
-    /* FORM & BUTTONS */
-    .form-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; }
+    /* FORM ELEMENTS */
+    .form-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
     .form-control {
       width: 100%;
-      padding: 10px 14px;
+      padding: 12px 16px;
       border: 1px solid var(--border);
       border-radius: 8px;
       font-size: 14px;
       outline: none;
       transition: 0.2s;
+      background: #fff;
     }
     .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1); }
 
-    .btn {
-      padding: 10px 16px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 13px;
+    .btn-submit {
+      width: 100%;
+      padding: 12px;
+      background: var(--primary);
+      color: white;
       border: none;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      transition: 0.2s;
-    }
-    .btn-primary { background: var(--primary); color: white; }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-accent { background: var(--accent-blue); color: white; }
-    .btn-accent:hover { background: #1d4ed8; }
-
-    /* LOG SHIFT BOX */
-    .log-box {
-      background: #fafafa;
-      border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 10px 14px;
-      max-height: 120px;
-      overflow-y: auto;
-      font-size: 12px;
-      color: var(--text-dark);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
     }
-    .log-item { padding: 4px 0; border-bottom: 1px dashed var(--border); }
-    .log-item:last-child { border-bottom: none; }
+    .btn-submit:hover { background: var(--primary-hover); }
 
-    /* TABLE SECTION */
-    .table-card { background: var(--surface); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
-    .table-header { padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 15px; }
-    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
-    th { background: #f9fafb; padding: 12px 20px; color: var(--text-muted); font-weight: 700; border-bottom: 1px solid var(--border); }
-    td { padding: 14px 20px; border-bottom: 1px solid var(--border); }
-    tr:last-child td { border-bottom: none; }
-    .badge-status { padding: 4px 10px; border-radius: 12px; font-weight: 700; font-size: 11px; text-transform: uppercase; }
-    .badge-completed { background: #d1fae5; color: var(--primary-hover); }
-    .badge-pending { background: #fef3c7; color: #d97706; }
+    /* CHART CARD */
+    .chart-card {
+      background: var(--surface);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 24px;
+      min-height: 350px;
+    }
   </style>
 </head>
 <body>
@@ -132,11 +115,11 @@
     <nav class="topbar-nav">
       <a href="/pos.html">Transaksi</a>
       <a href="/kds.html" target="_blank">Dapur (KDS)</a>
-      <a href="/laporan.html" class="active">Laporan</a>
-      <a href="/admin.html">Restock</a>
+      <a href="/laporan.html">Laporan</a>
+      <a href="/admin.html" class="active nav-badge">Restock</a>
     </nav>
     <div class="topbar-right">
-      <span class="user-badge" id="user-display">Kasir</span>
+      <span class="user-badge" id="user-display">admin (admin)</span>
       <button class="btn-logout" onclick="logout()">Logout</button>
     </div>
   </header>
@@ -144,63 +127,52 @@
   <!-- MAIN CONTAINER -->
   <div class="main-container">
     <div class="page-title">
-      <span>📊 Dashboard Laporan Omzet & Presensi Karyawan</span>
+      <span>⚙️ Panel Kontrol Admin & Grafik Penjualan</span>
     </div>
 
-    <!-- METRICS & SHIFT CLOCK-IN -->
+    <!-- FORM GRID (TAMBAH STOK & TAMBAH MENU) -->
     <div class="grid-two">
-      <!-- Omzet Card -->
+      <!-- Card Restock Bahan Baku -->
       <div class="card">
         <div>
-          <div class="card-header">Total Omzet Hari Ini</div>
-          <div class="stat-value" id="total-omzet">Rp 0</div>
-          <div class="stat-sub">Total Pesanan Masuk: <b id="total-count">0</b> Transaksi</div>
+          <div class="card-title">Tambah Stok Bahan Baku</div>
+          <div class="form-group">
+            <select id="restock-ingredient" class="form-control">
+              <option value="bun">📦 Roti (Bun)</option>
+              <option value="patty">🥩 Daging (Patty)</option>
+              <option value="cheese">🧀 Keju (Cheese)</option>
+            </select>
+            <input type="number" id="restock-qty" class="form-control" placeholder="Jumlah Tambah (Pcs)" min="1">
+          </div>
         </div>
-        <button class="btn btn-accent" onclick="exportCSV()">
-          <span>📥 Export Laporan Penjualan (CSV v2)</span>
-        </button>
+        <button class="btn-submit" onclick="tambahStok()">TAMBAH STOK</button>
       </div>
 
-      <!-- Presensi Card -->
+      <!-- Card Tambah Menu Makanan Baru -->
       <div class="card">
         <div>
-          <div class="card-header">Presensi Shift Karyawan</div>
+          <div class="card-title">Tambah Menu Makanan Baru</div>
           <div class="form-group">
-            <input type="text" id="employeeName" class="form-control" placeholder="Nama Karyawan (cth: Budi)">
-            <button class="btn btn-primary" onclick="clockInShift()">CLOCK-IN SHIFT (PRESENSI)</button>
+            <input type="text" id="menu-name" class="form-control" placeholder="Nama Menu (cth: Paket Banbox A)">
+            <input type="text" id="menu-desc" class="form-control" placeholder="Deskripsi (cth: Beef Burger, Chicken Burger...)">
+            <input type="number" id="menu-price" class="form-control" placeholder="Harga (cth: 35000)" min="0">
           </div>
         </div>
-        <div>
-          <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;">Log Aktivitas Shift:</div>
-          <div class="log-box" id="shift-logs">
-            <div class="log-item">Belum ada aktivitas presensi hari ini.</div>
-          </div>
-        </div>
+        <button class="btn-submit" onclick="simpanMenuBaru()">SIMPAN MENU BARU</button>
       </div>
     </div>
 
-    <!-- TABLE TRANSAKSI -->
-    <div class="table-card">
-      <div class="table-header">🛒 Detail Transaksi Terbaru</div>
-      <table>
-        <thead>
-          <tr>
-            <th>ID Order</th>
-            <th>Pelanggan</th>
-            <th>Tipe</th>
-            <th>Rincian Menu</th>
-            <th>Total</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="transaction-body">
-          <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Loading data transaksi...</td></tr>
-        </tbody>
-      </table>
+    <!-- GRAFIK TREN PENJUALAN HARIAN -->
+    <div class="chart-card">
+      <div class="card-title">📈 Grafik Tren Penjualan Harian</div>
+      <div id="chart-area" style="margin-top: 20px; color: var(--text-muted); text-align: center; padding: 40px 0;">
+        Grafik penjualan harian akan ditampilkan di sini.
+      </div>
     </div>
   </div>
 
   <script>
+    // Auth Check
     const currentRole = localStorage.getItem('role');
     const currentUsername = localStorage.getItem('username');
 
@@ -210,97 +182,68 @@
       document.getElementById('user-display').innerText = `${currentUsername} (${currentRole})`;
     }
 
-    function logout() {
+    async function logout() {
+      await fetch('/api/logout', { method: 'POST' });
       localStorage.clear();
       window.location.href = '/login.html';
     }
 
-    const socket = io();
-    let ordersData = [];
+    // Handlers
+    async function tambahStok() {
+      const ingredient = document.getElementById('restock-ingredient').value;
+      const qty = parseInt(document.getElementById('restock-qty').value);
 
-    socket.on('initial_data', data => {
-      ordersData = data.orders || [];
-      renderReport();
-    });
-
-    socket.on('new_order', order => {
-      ordersData.unshift(order);
-      renderReport();
-    });
-
-    socket.on('order_status_changed', ({ orderId, status }) => {
-      const target = ordersData.find(o => String(o.id) === String(orderId));
-      if (target) target.status = status;
-      renderReport();
-    });
-
-    function renderReport() {
-      const tbody = document.getElementById('transaction-body');
-      tbody.innerHTML = '';
-
-      let grandTotal = 0;
-
-      if (ordersData.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Belum ada transaksi.</td></tr>';
-        document.getElementById('total-omzet').innerText = 'Rp 0';
-        document.getElementById('total-count').innerText = '0';
-        return;
+      if (!qty || qty <= 0) {
+        return alert('Masukkan jumlah stok yang valid!');
       }
 
-      ordersData.forEach(o => {
-        grandTotal += (o.total || 0);
+      try {
+        const res = await fetch('/api/restock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ingredient, qty })
+        });
+        const data = await res.json();
 
-        const itemsStr = (o.items || []).map(i => `${i.name} (${i.quantity}x)`).join(', ') || '-';
-        const isCompleted = o.status === 'COMPLETED' || o.status === 'SELESAI';
-
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td><b>#${o.id}</b></td>
-          <td>${o.customerName || '-'}</td>
-          <td>${o.orderType || 'Dine-In'}</td>
-          <td style="max-width: 300px;">${itemsStr}</td>
-          <td><b>Rp ${(o.total || 0).toLocaleString('id-ID')}</b></td>
-          <td><span class="badge-status ${isCompleted ? 'badge-completed' : 'badge-pending'}">${o.status || 'PENDING'}</span></td>
-        `;
-        tbody.appendChild(tr);
-      });
-
-      document.getElementById('total-omzet').innerText = `Rp ${grandTotal.toLocaleString('id-ID')}`;
-      document.getElementById('total-count').innerText = ordersData.length;
+        if (data.success) {
+          alert(`Berhasil menambah stok ${ingredient} sebanyak ${qty} pcs!`);
+          document.getElementById('restock-qty').value = '';
+        } else {
+          alert(data.message || 'Gagal menambah stok!');
+        }
+      } catch (err) {
+        alert('Terjadi kesalahan koneksi saat me-restock!');
+      }
     }
 
-    function clockInShift() {
-      const input = document.getElementById('employeeName');
-      const name = input.value.trim();
-      if (!name) return alert('Masukkan nama karyawan!');
+    async function simpanMenuBaru() {
+      const name = document.getElementById('menu-name').value.trim();
+      const description = document.getElementById('menu-desc').value.trim();
+      const price = document.getElementById('menu-price').value;
 
-      const logBox = document.getElementById('shift-logs');
-      if (logBox.innerHTML.includes('Belum ada aktivitas')) logBox.innerHTML = '';
+      if (!name || !price) {
+        return alert('Nama menu dan harga wajib diisi!');
+      }
 
-      const time = new Date().toLocaleTimeString('id-ID');
-      const item = document.createElement('div');
-      item.className = 'log-item';
-      item.innerHTML = `<b>${time}</b> - ${name} berhasil Clock-In Shift.`;
-      logBox.prepend(item);
+      try {
+        const res = await fetch('/api/menu', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, price: parseInt(price), description })
+        });
+        const data = await res.json();
 
-      input.value = '';
-    }
-
-    function exportCSV() {
-      if (ordersData.length === 0) return alert('Tidak ada data transaksi untuk diexport!');
-      
-      let csvContent = "data:text/csv;charset=utf-8,ID,Pelanggan,Tipe,Total,Status\n";
-      ordersData.forEach(o => {
-        csvContent += `${o.id},"${o.customerName || ''}",${o.orderType || ''},${o.total || 0},${o.status || ''}\n`;
-      });
-
-      const encodedUri = encodeURI(csvContent);
-      const link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
-      link.setAttribute("download", `Laporan_Penjualan_${new Date().toISOString().slice(0,10)}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+        if (data.success) {
+          alert('Menu baru berhasil disimpan!');
+          document.getElementById('menu-name').value = '';
+          document.getElementById('menu-desc').value = '';
+          document.getElementById('menu-price').value = '';
+        } else {
+          alert(data.message || 'Gagal menyimpan menu baru!');
+        }
+      } catch (err) {
+        alert('Terjadi kesalahan sistem saat menyimpan menu!');
+      }
     }
   </script>
 </body>

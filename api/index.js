@@ -6,9 +6,10 @@ const { createClient } = require('@libsql/client');
 
 const app = express();
 
-// Inisialisasi Client Turso (LibSQL Cloud) dengan URL Database posburgerban
+// Inisialisasi Client Turso (LibSQL Cloud)
+// Menggunakan URL standar Turso Cloud tanpa suffix region aws
 const db = createClient({
-  url: process.env.TURSO_DATABASE_URL || 'libsql://posburgerban-dimassyafilacorp-max.aws-ap-southeast-1.turso.io',
+  url: process.env.TURSO_DATABASE_URL || 'libsql://posburgerban-dimassyafilacorp-max.turso.io',
   authToken: process.env.TURSO_AUTH_TOKEN || ''
 });
 
@@ -25,6 +26,7 @@ app.use(session({
 }));
 
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, '../public')));
 
 // 2. Inisialisasi Skema Database Turso
@@ -46,9 +48,18 @@ async function initDB() {
     CREATE TABLE IF NOT EXISTS menu (
       id TEXT PRIMARY KEY,
       name TEXT,
+      description TEXT,
       price INTEGER
     );
   `);
+
+  // Migrasi aman untuk menambahkan kolom description jika tabel menu lama belum memilikinya
+  try {
+    await db.execute(`ALTER TABLE menu ADD COLUMN description TEXT;`);
+  } catch (e) {
+    // Abaikan error jika kolom description sudah ada
+  }
+
   await db.execute(`
     CREATE TABLE IF NOT EXISTS orders (
       id TEXT PRIMARY KEY,
@@ -86,10 +97,10 @@ async function initDB() {
     await db.execute("INSERT INTO inventory VALUES ('bun', 100), ('patty', 100), ('cheese', 100)");
   }
 
-  // Inisialisasi Menu
+  // Inisialisasi Menu Default
   const menuCheck = await db.execute('SELECT COUNT(*) as count FROM menu');
   if (menuCheck.rows[0].count === 0) {
-    await db.execute("INSERT INTO menu VALUES ('M1', 'Classic Burger', 25000), ('M2', 'Double Cheese Burger', 38000)");
+    await db.execute("INSERT INTO menu (id, name, description, price) VALUES ('M1', 'Classic Burger', 'Beef burger klasik dengan saus spesial', 25000), ('M2', 'Double Cheese Burger', 'Double patty dengan keju lumer', 38000)");
   }
 }
 
@@ -104,7 +115,7 @@ app.use(async (req, res, next) => {
     next();
   } catch (err) {
     console.error('❌ Error DB Turso:', err);
-    res.status(500).json({ success: false, message: 'Gagal menghubungkan database cloud.' });
+    res.status(500).json({ success: false, message: 'Gagal menghubungkan database cloud.', error: err.message });
   }
 });
 
@@ -153,7 +164,7 @@ app.post('/api/login', async (req, res) => {
     req.session.user = { username: user.username, role: user.role };
     res.json({ success: true, role: user.role, username: user.username });
   } catch (err) {
-    res.status(500).json({ success: false, message: 'Kesalahan Server' });
+    res.status(500).json({ success: false, message: 'Kesalahan Server', error: err.message });
   }
 });
 
@@ -175,7 +186,41 @@ app.get('/api/menu', requireAuth, async (req, res) => {
     const menus = await db.execute('SELECT * FROM menu');
     res.json(menus.rows);
   } catch (err) {
-    res.status(500).json({ success: false, message: 'Gagal mengambil data menu' });
+    res.status(500).json({ success: false, message: 'Gagal mengambil data menu', error: err.message });
+  }
+});
+
+// Endpoint Tambah Menu Baru (Khusus Admin)
+app.post('/api/menu', requireAuth, requireRole('admin'), async (req, res) => {
+  try {
+    const { id, name, description, price } = req.body;
+
+    if (!name || price === undefined || price === null || price === '') {
+      return res.status(400).json({ success: false, message: 'Nama dan harga menu wajib diisi!' });
+    }
+
+    const parsedPrice = parseInt(price, 10);
+    if (isNaN(parsedPrice)) {
+      return res.status(400).json({ success: false, message: 'Harga harus berupa angka!' });
+    }
+
+    const menuId = (id && String(id).trim() !== '') 
+      ? String(id) 
+      : 'M' + Date.now().toString().slice(-4);
+
+    await db.execute({
+      sql: 'INSERT INTO menu (id, name, description, price) VALUES (?, ?, ?, ?)',
+      args: [menuId, String(name), description ? String(description) : '', parsedPrice]
+    });
+
+    return res.json({ success: true, message: 'Menu berhasil ditambahkan!', menuId });
+  } catch (err) {
+    console.error('❌ Gagal tambah menu:', err);
+    return res.status(500).json({ 
+      success: false, 
+      message: 'Gagal menambah menu baru ke database', 
+      error: err.message 
+    });
   }
 });
 
@@ -189,7 +234,7 @@ app.get('/api/initial-data', requireAuth, async (req, res) => {
     }));
     res.json({ inventory: invMap, orders: parsedOrders });
   } catch (err) {
-    res.status(500).json({ success: false, message: 'Gagal memuat data awal' });
+    res.status(500).json({ success: false, message: 'Gagal memuat data awal', error: err.message });
   }
 });
 
@@ -198,36 +243,38 @@ app.post('/api/orders', requireAuth, async (req, res) => {
   const orderId = 'BB-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 90);
 
   try {
-    for (const item of items) {
-      if (item.menuId === 'M1') {
-        await db.execute({ sql: 'UPDATE inventory SET qty = qty - ? WHERE ingredient = "bun"', args: [item.quantity] });
-        await db.execute({ sql: 'UPDATE inventory SET qty = qty - ? WHERE ingredient = "patty"', args: [item.quantity] });
-      } else if (item.menuId === 'M2') {
-        await db.execute({ sql: 'UPDATE inventory SET qty = qty - ? WHERE ingredient = "bun"', args: [item.quantity] });
-        await db.execute({ sql: 'UPDATE inventory SET qty = qty - ? WHERE ingredient = "patty"', args: [item.quantity * 2] });
-        await db.execute({ sql: 'UPDATE inventory SET qty = qty - ? WHERE ingredient = "cheese"', args: [item.quantity * 2] });
+    if (Array.isArray(items)) {
+      for (const item of items) {
+        if (item.menuId === 'M1') {
+          await db.execute({ sql: 'UPDATE inventory SET qty = qty - ? WHERE ingredient = "bun"', args: [item.quantity] });
+          await db.execute({ sql: 'UPDATE inventory SET qty = qty - ? WHERE ingredient = "patty"', args: [item.quantity] });
+        } else if (item.menuId === 'M2') {
+          await db.execute({ sql: 'UPDATE inventory SET qty = qty - ? WHERE ingredient = "bun"', args: [item.quantity] });
+          await db.execute({ sql: 'UPDATE inventory SET qty = qty - ? WHERE ingredient = "patty"', args: [item.quantity * 2] });
+          await db.execute({ sql: 'UPDATE inventory SET qty = qty - ? WHERE ingredient = "cheese"', args: [item.quantity * 2] });
+        }
       }
     }
 
     const orderData = {
       id: orderId,
-      customerName,
-      orderType,
+      customerName: customerName || 'Pelanggan',
+      orderType: orderType || 'Dine-In',
       notes: notes || '',
-      items,
-      total,
+      items: items || [],
+      total: parseInt(total, 10) || 0,
       status: 'PENDING'
     };
 
     await db.execute({
       sql: 'INSERT INTO orders (id, customerName, orderType, notes, items, total, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      args: [orderId, customerName, orderType, notes || '', JSON.stringify(items), total, 'PENDING']
+      args: [orderId, orderData.customerName, orderData.orderType, orderData.notes, JSON.stringify(orderData.items), orderData.total, 'PENDING']
     });
 
     res.json({ success: true, data: orderData });
   } catch (err) {
     console.error("Gagal simpan order:", err);
-    res.status(500).json({ success: false, message: 'Gagal memproses pesanan' });
+    res.status(500).json({ success: false, message: 'Gagal memproses pesanan', error: err.message });
   }
 });
 
@@ -241,7 +288,7 @@ app.patch('/api/orders/:id/status', requireAuth, async (req, res) => {
     });
     res.json({ success: true, orderId: id, status });
   } catch (err) {
-    res.status(500).json({ success: false, message: 'Gagal mengedit status pesanan' });
+    res.status(500).json({ success: false, message: 'Gagal mengedit status pesanan', error: err.message });
   }
 });
 
@@ -260,22 +307,38 @@ app.delete('/api/orders/:id', requireAuth, requireRole('admin'), async (req, res
     res.json({ success: true, message: `Pesanan ${id} berhasil dihapus` });
   } catch (err) {
     console.error(`Gagal menghapus order ${id}:`, err);
-    res.status(500).json({ success: false, message: 'Gagal menghapus pesanan' });
+    res.status(500).json({ success: false, message: 'Gagal menghapus pesanan', error: err.message });
   }
 });
 
 app.post('/api/restock', requireAuth, requireRole('admin'), async (req, res) => {
   const { ingredient, qty } = req.body;
+  const parsedQty = parseInt(qty, 10);
+
+  if (!ingredient || isNaN(parsedQty) || parsedQty <= 0) {
+    return res.status(400).json({ success: false, message: 'Bahan baku dan jumlah bernilai valid wajib diisi!' });
+  }
+
   try {
     await db.execute({
       sql: 'UPDATE inventory SET qty = qty + ? WHERE ingredient = ?',
-      args: [qty, ingredient]
+      args: [parsedQty, ingredient]
     });
     const invMap = await getInventoryMap();
     res.json({ success: true, inventory: invMap });
   } catch (err) {
-    res.status(500).json({ success: false, message: 'Gagal melakukan restock' });
+    res.status(500).json({ success: false, message: 'Gagal melakukan restock', error: err.message });
   }
+});
+
+// 5. Global Error Handler Middleware
+app.use((err, req, res, next) => {
+  console.error('🔥 Server Error Internal:', err);
+  res.status(500).json({ 
+    success: false, 
+    message: 'Terjadi kesalahan internal pada server.', 
+    error: err.message 
+  });
 });
 
 // Export Express App untuk Vercel Serverless Function
