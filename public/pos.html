@@ -63,6 +63,39 @@
     .search-input-wrap input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1); }
     .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 16px; }
     
+    /* FITUR RELOAD BUTTON STYLING */
+    .btn-reload {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-dark);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .btn-reload:hover {
+      background: #f9fafb;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .btn-reload .spin-icon {
+      display: inline-block;
+      transition: transform 0.5s ease;
+    }
+    .btn-reload.refreshing .spin-icon {
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
     .category-pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
     .pill {
       background: var(--surface);
@@ -121,7 +154,6 @@
       gap: 15px;
       align-items: center;
     }
-    #low-stock-alert { background: #fef2f2; color: var(--danger); padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; display: none; }
 
     /* RIGHT SIDEBAR ORDER */
     .order-sidebar {
@@ -184,7 +216,7 @@
     th, td { padding: 8px; text-align: left; border-bottom: 1px solid var(--border); }
     th { background: #f9fafb; color: var(--text-muted); font-weight: 600; }
 
-    /* MODAL PEMBAYARAN KOMPLEKS (MOKA STYLE) */
+    /* MODAL PEMBAYARAN */
     .payment-modal-overlay {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
@@ -247,9 +279,7 @@
       cursor: pointer;
       transition: background 0.2s;
     }
-    .pay-header .btn-charge:hover {
-      background: #2d4373;
-    }
+    .pay-header .btn-charge:hover { background: #2d4373; }
 
     .pay-body {
       padding: 24px;
@@ -267,30 +297,11 @@
       padding-bottom: 20px;
       border-bottom: 1px solid #f3f4f6;
     }
-    .pay-section:last-child {
-      border-bottom: none;
-      padding-bottom: 0;
-    }
+    .pay-section:last-child { border-bottom: none; padding-bottom: 0; }
 
-    .pay-label {
-      font-weight: 700;
-      font-size: 14px;
-      color: #374151;
-      padding-top: 8px;
-    }
-
-    .pay-options-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-    }
-
-    .cash-presets {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
+    .pay-label { font-weight: 700; font-size: 14px; color: #374151; padding-top: 8px; }
+    .pay-options-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .cash-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 
     .pay-btn-box {
       background: #ffffff;
@@ -324,9 +335,7 @@
       outline: none;
       transition: border 0.2s;
     }
-    .pay-input-field:focus {
-      border-color: #2563eb;
-    }
+    .pay-input-field:focus { border-color: #2563eb; }
 
     .pay-brand-btn {
       background: #ffffff;
@@ -383,15 +392,15 @@
     <!-- LEFT CATALOG AREA -->
     <main class="catalog-section">
 
-      <!-- Alert Stok -->
-      <div id="low-stock-alert"></div>
-
-      <!-- Search & Refresh -->
+      <!-- Search Bar & Reload Button -->
       <div class="search-filter-bar">
         <div class="search-input-wrap">
           <span class="search-icon">🔍</span>
-          <input type="text" id="searchInput" placeholder="Cari menu makanan atau minuman..." oninput="filterMenu()">
+          <input type="text" id="searchInput" placeholder="Cari menu makanan atau minuman... (F2)" oninput="filterMenu()">
         </div>
+        <button class="btn-reload" id="btnReload" onclick="reloadAllData()" title="Refresh Data Stok, Menu & Transaksi">
+          <span class="spin-icon">🔄</span> Reload
+        </button>
       </div>
 
       <!-- Kategori Pills -->
@@ -404,13 +413,13 @@
 
       <!-- Grid Menu -->
       <div class="product-grid" id="menu-container">
-        <!-- Card Menu Dinamis -->
+        <!-- Dynamic Cards -->
       </div>
 
       <!-- Live Inventory Info -->
       <div class="inventory-status-bar">
         <span style="font-weight: 700; color: var(--text-muted);">LIVE STOK:</span>
-        <div id="stok-info">Loading stok...</div>
+        <div id="stok-info">Memuat data stok...</div>
       </div>
 
       <!-- Riwayat Transaksi Ringkas -->
@@ -428,7 +437,7 @@
             </tr>
           </thead>
           <tbody id="history-table-body">
-            <tr><td colspan="6">Loading...</td></tr>
+            <tr><td colspan="6">Memuat data...</td></tr>
           </tbody>
         </table>
       </div>
@@ -460,9 +469,7 @@
       </div>
 
       <!-- List Cart Items -->
-      <div class="cart-items-container" id="cart-list">
-        <!-- Item Pesanan Diberikan Secara Dinamis -->
-      </div>
+      <div class="cart-items-container" id="cart-list"></div>
 
       <!-- Ringkasan & Tombol Bayar -->
       <div class="order-summary-footer">
@@ -489,22 +496,22 @@
   <div class="payment-modal-overlay" id="paymentModal">
     <div class="payment-modal">
       <div class="pay-header">
-        <button class="btn-cancel" onclick="closePaymentModal()">Cancel</button>
+        <button class="btn-cancel" onclick="closePaymentModal()">Batal</button>
         <div class="total-title" id="payModalTotal">Rp 0</div>
-        <button class="btn-charge" onclick="confirmPayment()">Charge</button>
+        <button class="btn-charge" onclick="confirmPayment()">Proses (Charge)</button>
       </div>
 
       <div class="pay-body">
         
         <!-- 1. CASH SECTION -->
         <div class="pay-section">
-          <div class="pay-label">Cash</div>
+          <div class="pay-label">Tunai (Cash)</div>
           <div>
             <div class="cash-presets">
               <div class="pay-btn-box" id="presetExact" onclick="selectCashPreset('exact')">Rp 0</div>
               <div class="pay-btn-box" id="presetNext" onclick="selectCashPreset('next')">Rp 0</div>
             </div>
-            <input type="number" class="pay-input-field" id="cashInput" placeholder="Cash Amount" oninput="onCustomCashInput()">
+            <input type="number" class="pay-input-field" id="cashInput" placeholder="Nominal Uang Tunai" oninput="onCustomCashInput()">
             <div style="font-size: 13px; font-weight: 700; color: var(--text-muted); margin-top: 6px;" id="changeLabel">
               Kembali: Rp 0
             </div>
@@ -513,10 +520,10 @@
 
         <!-- 2. EDC CARD SECTION -->
         <div class="pay-section">
-          <div class="pay-label">GoBiz PLUS EDC</div>
+          <div class="pay-label">EDC / Kartu</div>
           <div>
             <div class="pay-brand-btn" style="width: 140px;" onclick="selectPaymentMethod('GoBiz PLUS EDC', this)">
-              💳 <span style="margin-left: 8px; font-weight: 700;">Card</span>
+              💳 <span style="margin-left: 8px; font-weight: 700;">GoBiz EDC</span>
             </div>
           </div>
         </div>
@@ -537,7 +544,7 @@
 
         <!-- 4. ONLINE DELIVERY SECTION -->
         <div class="pay-section">
-          <div class="pay-label">Online Delivery</div>
+          <div class="pay-label">Online Food</div>
           <div class="pay-options-grid">
             <div class="pay-brand-btn" onclick="selectPaymentMethod('GoFood', this)">GoFood</div>
             <div class="pay-brand-btn" onclick="selectPaymentMethod('GrabFood', this)">GrabFood</div>
@@ -550,24 +557,28 @@
   </div>
 
   <script>
-    const currentRole = localStorage.getItem('role');
-    const currentUsername = localStorage.getItem('username');
+    // Inisialisasi Koneksi Socket.IO
+    const socket = io();
 
-    if (!currentRole) {
+    const currentRole = (localStorage.getItem('role') || '').toLowerCase();
+    const currentUsername = localStorage.getItem('username') || 'Guest';
+
+    if (!localStorage.getItem('role')) {
       alert('Silakan login terlebih dahulu!');
       window.location.href = '/login.html';
     } else {
-      document.getElementById('user-display').innerText = `${currentUsername} (${currentRole})`;
+      document.getElementById('user-display').innerText = `${currentUsername} (${currentRole.toUpperCase()})`;
     }
 
     document.getElementById('current-date').innerText = new Date().toLocaleDateString('id-ID');
 
     function logout() {
-      localStorage.clear();
-      window.location.href = '/login.html';
+      fetch('/api/logout', { method: 'POST' }).finally(() => {
+        localStorage.clear();
+        window.location.href = '/login.html';
+      });
     }
 
-    const socket = io();
     let cart = [];
     let recentOrders = [];
     let menuList = [];
@@ -575,15 +586,13 @@
     let latestInventory = { bun: 0, patty: 0, cheese: 0 };
     let activeCategory = 'all';
 
-    // State Pembayaran Modal
     let selectedMethod = 'Cash';
     let paidAmount = 0;
 
+    // Resep Menu untuk Validasi Stok
     const MENU_RECIPES = {
       'M1': { bun: 1, patty: 1, cheese: 0 },
-      'M2': { bun: 1, patty: 2, cheese: 2 },
-      '1': { bun: 1, patty: 1, cheese: 0 },
-      '2': { bun: 1, patty: 2, cheese: 2 }
+      'M2': { bun: 1, patty: 2, cheese: 2 }
     };
 
     function getMenuImage(name) {
@@ -597,13 +606,78 @@
     async function fetchMenu() {
       try {
         const res = await fetch('/api/menu');
+        if (res.status === 401) { window.location.href = '/login.html'; return; }
         menuList = await res.json();
         renderMenuCards();
       } catch (e) {
         console.error("Gagal mengambil menu:", e);
       }
     }
+
+    async function fetchInitialData() {
+      try {
+        const res = await fetch('/api/initial-data');
+        if (res.ok) {
+          const data = await res.json();
+          latestInventory = data.inventory || { bun: 0, patty: 0, cheese: 0 };
+          updateStok(latestInventory);
+          recentOrders = data.orders || [];
+          renderHistory();
+        }
+      } catch (e) {
+        console.error("Gagal memuat initial data:", e);
+      }
+    }
+
+    /* FUNGSI RELOAD MANUAL */
+    async function reloadAllData() {
+      const btn = document.getElementById('btnReload');
+      btn.classList.add('refreshing');
+      btn.disabled = true;
+
+      try {
+        await Promise.all([fetchMenu(), fetchInitialData()]);
+      } catch (err) {
+        console.error("Gagal memperbarui data:", err);
+      } finally {
+        setTimeout(() => {
+          btn.classList.remove('refreshing');
+          btn.disabled = false;
+        }, 500);
+      }
+    }
+
     fetchMenu();
+    fetchInitialData();
+
+    /* LISTEN EVENT SOCKET.IO REAL-TIME */
+    socket.on('initial_data', data => {
+      latestInventory = data.inventory || { bun: 0, patty: 0, cheese: 0 };
+      updateStok(latestInventory);
+      recentOrders = data.orders || [];
+      renderHistory();
+    });
+
+    socket.on('inventory_updated', inv => {
+      latestInventory = inv || { bun: 0, patty: 0, cheese: 0 };
+      updateStok(latestInventory);
+    });
+
+    socket.on('new_order', order => {
+      recentOrders.unshift(order);
+      renderHistory();
+    });
+
+    socket.on('order_status_changed', ({ orderId, status }) => {
+      const target = recentOrders.find(o => String(o.id) === String(orderId));
+      if (target) target.status = status;
+      renderHistory();
+    });
+
+    socket.on('order_deleted', ({ orderId }) => {
+      recentOrders = recentOrders.filter(o => String(o.id) !== String(orderId));
+      renderHistory();
+    });
 
     function renderMenuCards() {
       const container = document.getElementById('menu-container');
@@ -614,6 +688,7 @@
       
       menuList.forEach(m => {
         if (searchQuery && !m.name.toLowerCase().includes(searchQuery)) return;
+        if (activeCategory !== 'all' && (m.category || 'burger').toLowerCase() !== activeCategory) return;
 
         const recipe = MENU_RECIPES[m.id] || {};
         let isOutOfStock = false;
@@ -627,13 +702,13 @@
         card.className = `product-card ${isOutOfStock ? 'disabled' : ''}`;
         card.onclick = () => {
           if (isOutOfStock) {
-            alert(`⚠️ Menu "${m.name}" stok bahan habis (${emptyIngredients.join(', ')}).`);
+            alert(`⚠️ Menu "${m.name}" tidak dapat dipilih karena bahan baku habis (${emptyIngredients.join(', ')}).`);
             return;
           }
           addToCart(m.id, m.name, m.price);
         };
 
-        const imgUrl = m.image || getMenuImage(m.name);
+        const imgUrl = getMenuImage(m.name);
 
         card.innerHTML = `
           ${isOutOfStock ? `<span class="out-stock-badge">KOSONG</span>` : ''}
@@ -659,29 +734,6 @@
       renderMenuCards();
     }
 
-    socket.on('initial_data', data => {
-      latestInventory = data.inventory || { bun: 0, patty: 0, cheese: 0 };
-      updateStok(latestInventory);
-      recentOrders = data.orders || [];
-      renderHistory();
-    });
-
-    socket.on('inventory_updated', inv => {
-      latestInventory = inv || { bun: 0, patty: 0, cheese: 0 };
-      updateStok(latestInventory);
-    });
-
-    socket.on('new_order', order => {
-      recentOrders.unshift(order);
-      renderHistory();
-    });
-
-    socket.on('order_status_changed', ({ orderId, status }) => {
-      const target = recentOrders.find(o => String(o.id) === String(orderId));
-      if (target) target.status = status;
-      renderHistory();
-    });
-
     function updateStok(inv) {
       if (!inv) return;
       latestInventory = inv;
@@ -705,9 +757,9 @@
         }
       });
 
-      if (currentNeeded.bun + ((recipe.bun || 0) * additionalQty) > (latestInventory.bun ?? 0)) { alert("Stok Roti habis!"); return false; }
-      if (currentNeeded.patty + ((recipe.patty || 0) * additionalQty) > (latestInventory.patty ?? 0)) { alert("Stok Patty habis!"); return false; }
-      if (currentNeeded.cheese + ((recipe.cheese || 0) * additionalQty) > (latestInventory.cheese ?? 0)) { alert("Stok Keju habis!"); return false; }
+      if (currentNeeded.bun + ((recipe.bun || 0) * additionalQty) > (latestInventory.bun ?? 0)) { alert("Stok Roti tidak mencukupi!"); return false; }
+      if (currentNeeded.patty + ((recipe.patty || 0) * additionalQty) > (latestInventory.patty ?? 0)) { alert("Stok Patty tidak mencukupi!"); return false; }
+      if (currentNeeded.cheese + ((recipe.cheese || 0) * additionalQty) > (latestInventory.cheese ?? 0)) { alert("Stok Keju tidak mencukupi!"); return false; }
 
       return true;
     }
@@ -736,7 +788,7 @@
       let subtotal = 0;
 
       if (cart.length === 0) {
-        list.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 40px 0; font-size: 13px;">Belum ada pesanan</div>`;
+        list.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 40px 0; font-size: 13px;">Belum ada item dipilih</div>`;
       } else {
         cart.forEach(item => {
           subtotal += item.price * item.quantity;
@@ -769,23 +821,21 @@
       document.getElementById('grand-total-val').innerText = grandTotal.toLocaleString('id-ID');
     }
 
-    /* LOGIKA MODAL PEMBAYARAN KOMPLEKS */
+    /* MODAL PEMBAYARAN */
     function openPaymentModal() {
       const customerName = document.getElementById('customerName').value.trim();
-      if (!customerName) return alert('Isi nama pelanggan / nomor meja terlebih dahulu!');
-      if (cart.length === 0) return alert('Keranjang masih kosong!');
+      if (!customerName) return alert('Silakan isi nama pelanggan atau nomor meja terlebih dahulu!');
+      if (cart.length === 0) return alert('Keranjang belanjaan masih kosong!');
 
       const total = calcResult.grandTotal;
       document.getElementById('payModalTotal').innerText = `Rp ${total.toLocaleString('id-ID')}`;
 
-      // Preset Tunai (Uang Pas & Pembulatan Kelipatan 10.000 Terdekat)
       document.getElementById('presetExact').innerText = `Rp ${total.toLocaleString('id-ID')}`;
       
       let nextRound = Math.ceil(total / 10000) * 10000;
       if (nextRound === total) nextRound = total + 10000;
       document.getElementById('presetNext').innerText = `Rp ${nextRound.toLocaleString('id-ID')}`;
 
-      // Default State
       selectCashPreset('exact');
       document.getElementById('paymentModal').classList.add('active');
     }
@@ -822,7 +872,7 @@
 
     function selectPaymentMethod(methodName, element) {
       selectedMethod = methodName;
-      paidAmount = calcResult.grandTotal; // Nontunai selalu pas
+      paidAmount = calcResult.grandTotal;
       document.getElementById('cashInput').value = '';
       
       clearBrandSelections();
@@ -848,7 +898,7 @@
 
     async function confirmPayment() {
       if (paidAmount < calcResult.grandTotal) {
-        return alert('Jumlah uang tunai kurang dari total tagihan!');
+        return alert('Jumlah pembayaran tunai kurang dari total tagihan!');
       }
 
       const customerName = document.getElementById('customerName').value.trim();
@@ -866,6 +916,7 @@
             notes, 
             items: cart, 
             total: calcResult.grandTotal,
+            discountAmount: calcResult.discountAmount,
             paymentMethod: selectedMethod,
             paidAmount: paidAmount,
             change: change
@@ -882,14 +933,17 @@
           document.getElementById('orderNotes').value = '';
           renderCart();
           closePaymentModal();
+        } else {
+          alert(data.message || 'Gagal memproses transaksi.');
         }
       } catch (err) {
-        alert("Gagal memproses pesanan.");
+        alert("Gagal memproses transaksi pesanan.");
       }
     }
 
     function printReceipt(orderData) {
       const receiptWindow = window.open('', '', 'width=300,height=500');
+      const itemsList = Array.isArray(orderData.items) ? orderData.items : [];
       receiptWindow.document.write(`
         <html>
           <body style="font-family: monospace; font-size: 12px; padding: 10px;">
@@ -899,17 +953,39 @@
             <div>Pelanggan: ${orderData.customerName} (${orderData.orderType})</div>
             <div>Metode: ${orderData.paymentMethod || 'Cash'}</div>
             <hr>
-            ${orderData.items.map(i => `<div>${i.name} x${i.quantity} - Rp ${(i.price * i.quantity).toLocaleString('id-ID')}</div>`).join('')}
+            ${itemsList.map(i => `<div>${i.name} x${i.quantity} - Rp ${(i.price * i.quantity).toLocaleString('id-ID')}</div>`).join('')}
             <hr>
+            <div>Diskon: Rp ${(orderData.discount_amount || orderData.discountAmount || 0).toLocaleString('id-ID')}</div>
             <div><b>TOTAL: Rp ${(orderData.total || 0).toLocaleString('id-ID')}</b></div>
             <div>Bayar: Rp ${(orderData.paidAmount || orderData.total || 0).toLocaleString('id-ID')}</div>
-            <div>Kembali: Rp ${(orderData.changeAmount || 0).toLocaleString('id-ID')}</div>
+            <div>Kembali: Rp ${(orderData.changeAmount || orderData.change || 0).toLocaleString('id-ID')}</div>
           </body>
         </html>
       `);
       receiptWindow.document.close();
       receiptWindow.focus();
       setTimeout(() => { receiptWindow.print(); receiptWindow.close(); }, 250);
+    }
+
+    async function deleteOrder(orderId) {
+      if (currentRole !== 'admin') {
+        alert('❌ Akses ditolak! Hanya Admin yang berhak menghapus transaksi.');
+        return;
+      }
+
+      if (!confirm(`Apakah Anda yakin ingin menghapus transaksi ID: ${orderId}?`)) return;
+
+      try {
+        const res = await fetch(`/api/orders/${orderId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          alert('Transaksi berhasil dihapus.');
+        } else {
+          alert(data.message || 'Gagal menghapus transaksi.');
+        }
+      } catch (err) {
+        alert('Terjadi kesalahan saat menghapus transaksi.');
+      }
     }
 
     function renderHistory() {
@@ -922,6 +998,8 @@
 
       recentOrders.slice(0, 5).forEach(o => {
         const tr = document.createElement('tr');
+        const showDeleteBtn = currentRole === 'admin';
+        
         tr.innerHTML = `
           <td><b>${o.id}</b></td>
           <td>${o.customerName}</td>
@@ -929,7 +1007,8 @@
           <td>Rp ${(o.total || 0).toLocaleString('id-ID')}</td>
           <td><b>${o.status || 'PENDING'}</b></td>
           <td>
-            <button style="border:none; background:none; cursor:pointer;" onclick="reprintOrder('${o.id}')">🖨️</button>
+            <button style="border:none; background:none; cursor:pointer;" onclick="printReceipt(${JSON.stringify(o).replace(/"/g, '&quot;')})">🖨️</button>
+            ${showDeleteBtn ? `<button style="border:none; background:none; cursor:pointer; color:var(--danger); margin-left:6px;" onclick="deleteOrder('${o.id}')" title="Hapus Transaksi (Admin)">🗑️</button>` : ''}
           </td>
         `;
         tbody.appendChild(tr);

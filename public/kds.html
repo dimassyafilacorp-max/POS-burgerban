@@ -4,7 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dapur (KDS) - Burgerban</title>
+
+  <!-- Tag Meta PWA (Agar Bisa Diinstal sebagai Aplikasi) -->
+  <meta name="theme-color" content="#10b981">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BurgerBan KDS">
+  
+  <!-- Socket.IO CDN Client dengan Fallback Script Internal -->
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script>
+    if (typeof io === 'undefined') {
+      document.write('<script src="/socket.io/socket.io.js"><\/script>');
+    }
+  </script>
+
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -40,18 +54,42 @@
     .topbar-nav { display: flex; gap: 8px; font-size: 13px; font-weight: 600; }
     .topbar-nav a { text-decoration: none; color: var(--text-muted); padding: 6px 12px; border-radius: 20px; transition: 0.2s; }
     .topbar-nav a:hover, .topbar-nav a.active { color: var(--primary-hover); background: #d1fae5; }
-    .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 600; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; }
     
+    /* Nav Reload Button */
+    .btn-reload {
+      background: #f3f4f6;
+      color: #3730a3;
+      border: 1px solid #e5e7eb;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s;
+    }
+    .btn-reload:hover {
+      background: #e0e7ff;
+    }
+    .reload-icon {
+      display: inline-block;
+      transition: transform 0.4s ease;
+    }
+
     .status-badge {
-      background: #d1fae5;
-      color: var(--primary-hover);
+      background: #fef3c7;
+      color: #92400e;
       padding: 4px 10px;
       border-radius: 20px;
       display: flex;
       align-items: center;
       gap: 6px;
+      transition: background 0.3s, color 0.3s;
     }
-    .status-dot { width: 8px; height: 8px; background: var(--primary); border-radius: 50%; display: inline-block; }
+    .status-dot { width: 8px; height: 8px; background: var(--warning); border-radius: 50%; display: inline-block; transition: background 0.3s; }
 
     /* MAIN CONTAINER */
     .main-container { padding: 20px; flex: 1; display: flex; flex-direction: column; gap: 16px; }
@@ -70,14 +108,25 @@
     .ticket-card {
       background: var(--surface);
       border-radius: 12px;
-      border: 1px solid var(--border);
+      border: 2px solid var(--border);
       overflow: hidden;
       box-shadow: 0 2px 4px rgba(0,0,0,0.03);
       display: flex;
       flex-direction: column;
-      transition: transform 0.2s, box-shadow 0.2s;
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.3s;
     }
     .ticket-card:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(0,0,0,0.06); }
+
+    /* PRIORITAS WARNA WAKTU */
+    .ticket-card.timer-normal { border-color: var(--primary); }
+    .ticket-card.timer-warning { border-color: var(--warning); }
+    .ticket-card.timer-danger { border-color: var(--danger); animation: pulse-border 1.5s infinite; }
+
+    @keyframes pulse-border {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+      70% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
 
     /* Ticket Card Header */
     .ticket-header {
@@ -88,6 +137,7 @@
       justify-content: space-between;
       align-items: center;
     }
+    .order-id-group { display: flex; align-items: center; gap: 8px; }
     .order-id { font-size: 16px; font-weight: 800; color: var(--text-dark); }
     .order-type-badge {
       font-size: 11px;
@@ -98,6 +148,18 @@
       color: #3730a3;
     }
     .order-type-badge.takeaway { background: #fef3c7; color: #92400e; }
+
+    .timer-badge {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #f3f4f6;
+      color: var(--text-dark);
+    }
+    .timer-normal .timer-badge { background: #d1fae5; color: #065f46; }
+    .timer-warning .timer-badge { background: #fef3c7; color: #92400e; }
+    .timer-danger .timer-badge { background: #fee2e2; color: #991b1b; }
 
     /* Customer Info & Notes */
     .ticket-sub {
@@ -151,7 +213,7 @@
 </head>
 <body>
 
-  <!-- TOPBAR -->
+  <!-- TOPBAR DENGAN FITUR RELOAD -->
   <header class="topbar">
     <div class="topbar-left">
       <span>🍔 BURGERBAN POS</span>
@@ -163,9 +225,17 @@
       <a href="/admin.html">Restock</a>
     </nav>
     <div class="topbar-right">
-      <div class="status-badge">
-        <span class="status-dot"></span>
-        <span>Terhubung ke Dapur</span>
+      <!-- TOMBOL RELOAD DI NAVBAR -->
+      <button id="reload-btn" class="btn-reload" onclick="handleManualReload()" title="Reload Data Dapur">
+        <span id="reload-icon" class="reload-icon">🔄</span> Reload
+      </button>
+
+      <button id="enable-audio-btn" style="background: #e0e7ff; color: #3730a3; border: none; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; cursor: pointer;">
+        🔊 Aktifkan Suara
+      </button>
+      <div class="status-badge" id="socket-status-badge">
+        <span class="status-dot" id="socket-status-dot"></span>
+        <span id="socket-status-text">Menghubungkan...</span>
       </div>
     </div>
   </header>
@@ -184,35 +254,133 @@
     <!-- TICKET GRID -->
     <div class="kds-grid" id="kds-container">
       <div class="empty-kds">
-        🎉 Belum ada pesanan aktif di dapur. Pesanan baru dari kasir akan muncul secara real-time di sini.
+        🎉 Belum ada pesanan aktif di dapur. Pesanan baru dari kasir akan muncul secara otomatis di sini.
       </div>
     </div>
   </div>
 
   <script>
-    const socket = io();
+    // 1. Inisialisasi Socket.IO Client dengan Opsi Fallback Transport
+    const socket = io({
+      transports: ['websocket', 'polling'],
+      reconnectionAttempts: 10,
+      reconnectionDelay: 2000
+    });
+
     let kitchenOrders = [];
+    let audioUnlocked = false;
 
-    socket.on('initial_data', data => {
-      kitchenOrders = (data.orders || []).filter(o => o.status !== 'COMPLETED' && o.status !== 'SELESAI');
+    // Element Indikator Koneksi Realtime
+    const statusBadge = document.getElementById('socket-status-badge');
+    const statusDot = document.getElementById('socket-status-dot');
+    const statusText = document.getElementById('socket-status-text');
+
+    socket.on('connect', () => {
+      statusBadge.style.background = '#d1fae5';
+      statusBadge.style.color = '#065f46';
+      statusDot.style.background = 'var(--primary)';
+      statusText.innerText = 'Terhubung ke Dapur';
+      fetchKitchenOrdersFallback();
+    });
+
+    socket.on('disconnect', () => {
+      statusBadge.style.background = '#fee2e2';
+      statusBadge.style.color = '#991b1b';
+      statusDot.style.background = 'var(--danger)';
+      statusText.innerText = 'Terputus';
+    });
+
+    socket.on('connect_error', () => {
+      statusBadge.style.background = '#fef3c7';
+      statusBadge.style.color = '#92400e';
+      statusDot.style.background = 'var(--warning)';
+      statusText.innerText = 'Menghubungkan...';
+    });
+
+    // 2. Event Listeners Socket.IO Realtime
+
+    socket.on('initial-orders', (orders) => {
+      kitchenOrders = (orders || []).filter(o => o.status !== 'COMPLETED' && o.status !== 'SELESAI');
       renderKDS();
     });
 
-    socket.on('new_order', order => {
-      kitchenOrders.unshift(order);
-      renderKDS();
-      playNotificationSound();
+    socket.on('order-added', (newOrder) => {
+      if (!kitchenOrders.some(o => o.id === newOrder.id)) {
+        kitchenOrders.unshift(newOrder);
+        playNotificationSound();
+        renderKDS();
+      }
     });
 
-    socket.on('order_status_changed', ({ orderId, status }) => {
+    socket.on('order-status-updated', ({ orderId, status }) => {
       if (status === 'COMPLETED' || status === 'SELESAI') {
-        kitchenOrders = kitchenOrders.filter(o => String(o.id) !== String(orderId));
+        kitchenOrders = kitchenOrders.filter(o => o.id !== orderId);
       } else {
-        const target = kitchenOrders.find(o => String(o.id) === String(orderId));
-        if (target) target.status = status;
+        const targetOrder = kitchenOrders.find(o => o.id === orderId);
+        if (targetOrder) {
+          targetOrder.status = status;
+        }
       }
       renderKDS();
     });
+
+    socket.on('order-deleted', (orderId) => {
+      kitchenOrders = kitchenOrders.filter(o => o.id !== orderId);
+      renderKDS();
+    });
+
+    // Unlock Web Audio API
+    document.getElementById('enable-audio-btn').addEventListener('click', () => {
+      playNotificationSound();
+      audioUnlocked = true;
+      document.getElementById('enable-audio-btn').innerText = '🔔 Suara Aktif';
+      document.getElementById('enable-audio-btn').style.background = '#d1fae5';
+      document.getElementById('enable-audio-btn').style.color = '#065f46';
+    });
+
+    document.addEventListener('click', () => {
+      if (!audioUnlocked) {
+        audioUnlocked = true;
+      }
+    }, { once: true });
+
+    // Fungsi Reload Manual
+    async function handleManualReload() {
+      const icon = document.getElementById('reload-icon');
+      if (icon) icon.style.transform = 'rotate(360deg)';
+      
+      await fetchKitchenOrdersFallback();
+      
+      setTimeout(() => {
+        if (icon) icon.style.transform = 'rotate(0deg)';
+      }, 400);
+    }
+
+    // Fetch data cadangan dari REST API
+    async function fetchKitchenOrdersFallback() {
+      try {
+        const res = await fetch('/api/initial-data');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.orders) {
+          kitchenOrders = data.orders.filter(o => o.status !== 'COMPLETED' && o.status !== 'SELESAI');
+          renderKDS();
+        }
+      } catch (e) {
+        console.error('Gagal memuat data pesanan dapur via REST:', e);
+      }
+    }
+
+    function calculateElapsedTime(createdAt) {
+      if (!createdAt) return { text: '0m 0s', seconds: 0 };
+      const start = new Date(createdAt).getTime();
+      const now = new Date().getTime();
+      const diffSec = Math.max(0, Math.floor((now - start) / 1000));
+
+      const mins = Math.floor(diffSec / 60);
+      const secs = diffSec % 60;
+      return { text: `${mins}m ${secs < 10 ? '0' : ''}${secs}s`, seconds: diffSec };
+    }
 
     function renderKDS() {
       const container = document.getElementById('kds-container');
@@ -221,7 +389,7 @@
       if (kitchenOrders.length === 0) {
         container.innerHTML = `
           <div class="empty-kds">
-            🎉 Belum ada pesanan aktif di dapur. Pesanan baru dari kasir akan muncul secara real-time di sini.
+            🎉 Belum ada pesanan aktif di dapur. Pesanan baru dari kasir akan muncul secara otomatis di sini.
           </div>
         `;
         return;
@@ -230,23 +398,42 @@
       container.innerHTML = '';
 
       kitchenOrders.forEach(o => {
-        const isCooking = o.status === 'COOKING' || o.status === 'DIPROSES';
+        const isCooking = o.status === 'COOKING' || o.status === 'DIPROSES' || o.status === 'PROSES';
         const isTakeaway = o.orderType === 'Takeaway';
+        
+        const elapsed = calculateElapsedTime(o.createdAt || o.timestamp);
+        
+        let timerClass = 'timer-normal';
+        if (elapsed.seconds >= 600) {
+          timerClass = 'timer-danger';
+        } else if (elapsed.seconds >= 300) {
+          timerClass = 'timer-warning';
+        }
 
         const card = document.createElement('div');
-        card.className = 'ticket-card';
+        card.className = `ticket-card ${timerClass}`;
 
-        const itemsHtml = (o.items || []).map(item => `
+        let items = [];
+        try {
+          items = typeof o.items === 'string' ? JSON.parse(o.items) : (o.items || []);
+        } catch (e) {
+          items = [];
+        }
+
+        const itemsHtml = items.map(item => `
           <div class="item-row">
-            <span>${item.name}</span>
-            <span class="item-qty">x${item.quantity}</span>
+            <span>${item.name || item.menuId}</span>
+            <span class="item-qty">x${item.quantity || item.qty || 1}</span>
           </div>
         `).join('');
 
         card.innerHTML = `
           <div class="ticket-header">
-            <span class="order-id">#${o.id}</span>
-            <span class="order-type-badge ${isTakeaway ? 'takeaway' : ''}">${o.orderType || 'Dine-In'}</span>
+            <div class="order-id-group">
+              <span class="order-id">#${o.id}</span>
+              <span class="order-type-badge ${isTakeaway ? 'takeaway' : ''}">${o.orderType || 'Dine-In'}</span>
+            </div>
+            <span class="timer-badge">⏱️ ${elapsed.text}</span>
           </div>
 
           <div class="ticket-sub">
@@ -270,25 +457,74 @@
       });
     }
 
-    function updateStatus(orderId, newStatus) {
-      socket.emit('change_order_status', { orderId, status: newStatus });
+    async function updateStatus(orderId, newStatus) {
+      // 1. Optimistic Update (Langsung ubah di browser)
+      const targetOrder = kitchenOrders.find(o => String(o.id) === String(orderId));
+      if (targetOrder) {
+        targetOrder.status = newStatus;
+        if (newStatus === 'COMPLETED' || newStatus === 'SELESAI') {
+          kitchenOrders = kitchenOrders.filter(o => String(o.id) !== String(orderId));
+        }
+        renderKDS();
+      }
+
+      // 2. Kirim via Socket.IO
+      if (socket && socket.connected) {
+        socket.emit('update-status', { orderId, status: newStatus });
+      }
+
+      // 3. Kirim via REST API
+      try {
+        const res = await fetch('/api/orders/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId, status: newStatus })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          console.warn('REST status update returned failure:', data);
+        }
+      } catch (e) {
+        console.error('Error REST API update status:', e);
+      }
     }
 
     function playNotificationSound() {
+      if (!audioUnlocked) return;
       try {
         const audioContext = new (window.AudioContext || window.webkitAudioContext)();
         const osc = audioContext.createOscillator();
         const gain = audioContext.createGain();
         osc.connect(gain);
         gain.connect(audioContext.destination);
-        osc.frequency.value = 587.33; // D5
-        gain.gain.setValueAtTime(0.1, audioContext.currentTime);
+        osc.frequency.setValueAtTime(587.33, audioContext.currentTime);
+        osc.frequency.setValueAtTime(880, audioContext.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.15, audioContext.currentTime);
         osc.start();
-        osc.stop(audioContext.currentTime + 0.3);
+        osc.stop(audioContext.currentTime + 0.35);
       } catch (e) {
         console.log('Audio error:', e);
       }
     }
+
+    // Registrasi Service Worker Sederhana untuk PWA Support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(err => {
+          console.log('ServiceWorker registration skipped/failed:', err);
+        });
+      });
+    }
+
+    // Jalankan awal
+    fetchKitchenOrdersFallback();
+
+    // Re-render UI setiap 1 detik untuk memperbarui timer
+    setInterval(() => {
+      if (kitchenOrders.length > 0) {
+        renderKDS();
+      }
+    }, 1000);
   </script>
 </body>
 </html>

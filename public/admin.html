@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin & Restock - Burgerban</title>
-  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -39,7 +38,26 @@
     .topbar-nav { display: flex; gap: 8px; font-size: 13px; font-weight: 600; }
     .topbar-nav a { text-decoration: none; color: var(--text-muted); padding: 6px 12px; border-radius: 20px; transition: 0.2s; }
     .topbar-nav a:hover, .topbar-nav a.active { color: var(--primary-hover); background: #d1fae5; }
-    .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    
+    /* Tombol Reload Nav */
+    .btn-reload {
+      background: #f3f4f6;
+      color: #3730a3;
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s;
+    }
+    .btn-reload:hover { background: #e0e7ff; }
+    .reload-icon { display: inline-block; transition: transform 0.4s ease; }
+
     .user-badge { background: #f3f4f6; padding: 6px 12px; border-radius: 20px; font-weight: 600; }
     .btn-logout { background: #fee2e2; color: var(--danger); border: none; padding: 6px 12px; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; }
     .btn-logout:hover { background: #fca5a5; }
@@ -116,6 +134,11 @@
       <a href="/admin.html" class="active">Restock</a>
     </nav>
     <div class="topbar-right">
+      <!-- TOMBOL RELOAD DI NAVBAR -->
+      <button id="reload-btn" class="btn-reload" onclick="handleManualReload()" title="Reload Data Admin">
+        <span id="reload-icon" class="reload-icon">🔄</span> Reload
+      </button>
+
       <span class="user-badge" id="user-display">Admin</span>
       <button class="btn-logout" onclick="logout()">Logout</button>
     </div>
@@ -161,7 +184,7 @@
 
     <!-- GRAFIK TREN PENJUALAN -->
     <div class="chart-card">
-      <div class="card-title">📈 Grafik Tren Penjualan Harian</div>
+      <div class="card-title">📊 Grafik Tren Penjualan Harian</div>
       <div class="chart-container">
         <canvas id="salesChart"></canvas>
       </div>
@@ -169,22 +192,28 @@
   </div>
 
   <script>
-    const currentRole = localStorage.getItem('role');
-    const currentUsername = localStorage.getItem('username');
-
-    if (!currentRole || currentRole !== 'admin') {
-      alert('Akses khusus Admin!');
-      window.location.href = '/pos.html';
-    } else {
-      document.getElementById('user-display').innerText = `${currentUsername} (${currentRole})`;
+    // System Auth Verification Check
+    async function checkAuth() {
+      try {
+        const res = await fetch('/api/me');
+        const data = await res.json();
+        if (!data.loggedIn || data.user?.role !== 'admin') {
+          alert('Akses khusus Admin!');
+          window.location.href = '/pos.html';
+        } else {
+          document.getElementById('user-display').innerText = `${data.user.username} (${data.user.role})`;
+        }
+      } catch (err) {
+        window.location.href = '/login.html';
+      }
     }
+    checkAuth();
 
-    function logout() {
+    async function logout() {
+      await fetch('/api/logout', { method: 'POST' });
       localStorage.clear();
       window.location.href = '/login.html';
     }
-
-    const socket = io();
 
     // Chart.js Setup
     const ctx = document.getElementById('salesChart').getContext('2d');
@@ -211,16 +240,33 @@
       }
     });
 
-    socket.on('initial_data', data => {
-      updateChart(data.orders || []);
-    });
+    // Fetch initial data & REST API Polling
+    async function fetchChartData() {
+      try {
+        const res = await fetch('/api/initial-data');
+        const data = await res.json();
+        if (data.orders) {
+          updateChart(data.orders);
+        }
+      } catch (e) {
+        console.error('Gagal mengambil data grafik:', e);
+      }
+    }
 
-    socket.on('new_order', () => {
-      // Re-fetch or update chart logic
-    });
+    // Fungsi Reload Manual
+    async function handleManualReload() {
+      const icon = document.getElementById('reload-icon');
+      if (icon) icon.style.transform = 'rotate(360deg)';
+      
+      await fetchChartData();
+      
+      setTimeout(() => {
+        if (icon) icon.style.transform = 'rotate(0deg)';
+      }, 400);
+    }
 
     function updateChart(orders) {
-      if (orders.length === 0) return;
+      if (!orders || orders.length === 0) return;
       const recentTotals = orders.slice(0, 7).reverse().map(o => o.total || 0);
       const labels = recentTotals.map((_, i) => `Order #${i + 1}`);
       
@@ -229,25 +275,35 @@
       salesChart.update();
     }
 
+    // Load pertama kali
+    fetchChartData();
+
+    // Polling REST API setiap 5 detik (menggantikan socket)
+    setInterval(fetchChartData, 5000);
+
+    // Endpoint Submissions
     async function submitRestock() {
       const ingredient = document.getElementById('ingredientSelect').value;
-      const amount = parseInt(document.getElementById('restockAmount').value);
+      const qty = parseInt(document.getElementById('restockAmount').value, 10);
 
-      if (!amount || amount <= 0) return alert('Masukkan jumlah stok yang valid!');
+      if (!qty || qty <= 0) return alert('Masukkan jumlah stok yang valid!');
 
       try {
-        const res = await fetch('/api/inventory/restock', {
+        const res = await fetch('/api/restock', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ item: ingredient, amount })
+          body: JSON.stringify({ ingredient, qty })
         });
         const data = await res.json();
         if (data.success) {
           alert('Stok berhasil ditambahkan!');
           document.getElementById('restockAmount').value = '';
+          fetchChartData();
+        } else {
+          alert('Gagal: ' + (data.message || 'Terjadi kesalahan'));
         }
       } catch (e) {
-        alert('Gagal menambah stok.');
+        alert('Gagal menambah stok bahan baku.');
       }
     }
 
@@ -256,7 +312,7 @@
       const name = document.getElementById('menuName').value.trim();
       const price = parseFloat(document.getElementById('menuPrice').value);
 
-      if (!id || !name || !price) return alert('Lengkapi seluruh form menu baru!');
+      if (!name || isNaN(price)) return alert('Nama dan harga menu wajib diisi!');
 
       try {
         const res = await fetch('/api/menu', {
@@ -270,9 +326,12 @@
           document.getElementById('menuId').value = '';
           document.getElementById('menuName').value = '';
           document.getElementById('menuPrice').value = '';
+          fetchChartData();
+        } else {
+          alert('Gagal: ' + (data.message || 'Terjadi kesalahan'));
         }
       } catch (e) {
-        alert('Gagal menyimpan menu.');
+        alert('Gagal menyimpan menu baru.');
       }
     }
   </script>

@@ -1,17 +1,19 @@
 {
   "name": "burgerban-hub",
   "version": "1.0.0",
-  "description": "Sistem Terintegrasi Burgerban POS & KDS",
-  "main": "server.js",
+  "description": "Sistem Terintegrasi Burgerban",
+  "main": "api/index.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node api/index.js",
+    "dev": "node api/index.js"
   },
   "dependencies": {
     "@libsql/client": "^0.17.4",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
+    "dotenv": "^17.4.2",
     "express": "^4.18.2",
     "express-session": "^1.19.0",
-    "socket.io": "^4.6.1"
+    "socket.io": "^4.8.3"
   }
 }
