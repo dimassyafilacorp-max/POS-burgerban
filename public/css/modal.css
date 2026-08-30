@@ -1,0 +1,115 @@
+/* Container Modal Overlay */
+.custom-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99999;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.custom-modal-overlay.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Card Modal */
+.custom-modal-card {
+  background: #ffffff;
+  width: 90%;
+  max-width: 400px;
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  transform: scale(0.92);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  text-align: center;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+.custom-modal-overlay.active .custom-modal-card {
+  transform: scale(1);
+}
+
+/* Icon Container */
+.modal-icon-wrap {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  margin: 0 auto 16px auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-icon-wrap svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* Icon Themes */
+.modal-icon-wrap.error { background-color: #fee2e2; color: #ef4444; }
+.modal-icon-wrap.warning { background-color: #fef3c7; color: #f59e0b; }
+.modal-icon-wrap.success { background-color: #d1fae5; color: #10b981; }
+.modal-icon-wrap.info { background-color: #dbeafe; color: #3b82f6; }
+
+/* Content Typography */
+.modal-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f2937;
+  margin-bottom: 8px;
+}
+
+.modal-message {
+  font-size: 14px;
+  color: #6b7280;
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
+
+/* Actions & Buttons */
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.modal-btn {
+  flex: 1;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.modal-btn:active {
+  transform: scale(0.97);
+}
+
+.modal-btn-confirm {
+  background-color: #10b981;
+  color: #ffffff;
+}
+.modal-btn-confirm:hover { background-color: #059669; }
+
+.modal-btn-confirm.error { background-color: #ef4444; }
+.modal-btn-confirm.error:hover { background-color: #dc2626; }
+
+.modal-btn-cancel {
+  background-color: #f3f4f6;
+  color: #4b5563;
+  border: 1px solid #e5e7eb;
+}
+.modal-btn-cancel:hover { background-color: #e5e7eb; }

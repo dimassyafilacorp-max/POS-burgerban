@@ -37,7 +37,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
     body { background-color: var(--bg-main); color: var(--text-dark); min-height: 100vh; display: flex; flex-direction: column; }
 
-    /* TOP NAVBAR */
+    /* TOP NAVBAR REVISED */
     .topbar {
       background: var(--surface);
       height: 56px;
@@ -45,15 +45,15 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 20px;
+      padding: 0 24px;
       position: sticky;
       top: 0;
       z-index: 100;
     }
-    .topbar-left { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 18px; color: var(--primary); }
-    .topbar-nav { display: flex; gap: 8px; font-size: 13px; font-weight: 600; }
-    .topbar-nav a { text-decoration: none; color: var(--text-muted); padding: 6px 12px; border-radius: 20px; transition: 0.2s; }
-    .topbar-nav a:hover, .topbar-nav a.active { color: var(--primary-hover); background: #d1fae5; }
+    .topbar-left { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; color: var(--primary-hover); }
+    .topbar-nav { display: flex; gap: 12px; font-size: 13px; font-weight: 600; }
+    .topbar-nav a { text-decoration: none; color: var(--text-muted); padding: 6px 14px; border-radius: 20px; transition: 0.2s; }
+    .topbar-nav a:hover, .topbar-nav a.active { color: var(--primary-hover); background: #ecfdf5; }
     .topbar-right { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; }
     
     /* Nav Reload Button */
@@ -209,20 +209,61 @@
       font-size: 15px;
       font-weight: 600;
     }
+
+    /* TOAST NOTIFICATION STYLING */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 2000;
+      pointer-events: none;
+    }
+    .toast-item {
+      pointer-events: auto;
+      min-width: 280px;
+      max-width: 380px;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 12px 16px;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+      border-left: 4px solid var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dark);
+      animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .toast-item.success { border-left-color: var(--primary); }
+    .toast-item.error { border-left-color: var(--danger); }
+    .toast-item.warning { border-left-color: var(--warning); }
+    .toast-item.info { border-left-color: var(--accent-blue); }
+
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes fadeOut {
+      from { transform: translateX(0); opacity: 1; }
+      to { transform: translateX(100%); opacity: 0; }
+    }
   </style>
 </head>
 <body>
 
-  <!-- TOPBAR DENGAN FITUR RELOAD -->
+  <!-- TOPBAR REVISED -->
   <header class="topbar">
     <div class="topbar-left">
-      <span>🍔 BURGERBAN POS</span>
+      <span>🍔 BURGERBAN BACK OFFICE</span>
     </div>
     <nav class="topbar-nav">
-      <a href="/pos.html">Transaksi</a>
+      <a href="/pos.html">Kasir (POS)</a>
       <a href="/kds.html" class="active">Dapur (KDS)</a>
-      <a href="/laporan.html">Laporan</a>
-      <a href="/admin.html">Restock</a>
+      <a href="/laporan.html">Back Office</a>
     </nav>
     <div class="topbar-right">
       <!-- TOMBOL RELOAD DI NAVBAR -->
@@ -259,7 +300,39 @@
     </div>
   </div>
 
+  <!-- CONTAINER UNTUK TOAST NOTIFIKASI -->
+  <div class="toast-container" id="toastContainer"></div>
+
   <script>
+    // System Toast Notification Function
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast-item ${type}`;
+      
+      let icon = '✅';
+      if (type === 'error') icon = '❌';
+      if (type === 'warning') icon = '⚠️';
+      if (type === 'info') icon = 'ℹ️';
+
+      toast.innerHTML = `<span>${icon}</span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.animation = 'fadeOut 0.3s forwards';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    function escapeHtml(str) {
+      if (typeof str !== 'string') return str;
+      return str.replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+    }
+
     // 1. Inisialisasi Socket.IO Client dengan Opsi Fallback Transport
     const socket = io({
       transports: ['websocket', 'polling'],
@@ -308,6 +381,7 @@
       if (!kitchenOrders.some(o => o.id === newOrder.id)) {
         kitchenOrders.unshift(newOrder);
         playNotificationSound();
+        showToast(`Pesanan Baru Masuk! #${newOrder.id} - ${newOrder.customerName || 'Pelanggan'}`, 'info');
         renderKDS();
       }
     });
@@ -336,6 +410,7 @@
       document.getElementById('enable-audio-btn').innerText = '🔔 Suara Aktif';
       document.getElementById('enable-audio-btn').style.background = '#d1fae5';
       document.getElementById('enable-audio-btn').style.color = '#065f46';
+      showToast('Efek suara berhasil diaktifkan', 'success');
     });
 
     document.addEventListener('click', () => {
@@ -350,6 +425,7 @@
       if (icon) icon.style.transform = 'rotate(360deg)';
       
       await fetchKitchenOrdersFallback();
+      showToast('Data dapur berhasil diperbarui!', 'success');
       
       setTimeout(() => {
         if (icon) icon.style.transform = 'rotate(0deg)';
@@ -422,7 +498,7 @@
 
         const itemsHtml = items.map(item => `
           <div class="item-row">
-            <span>${item.name || item.menuId}</span>
+            <span>${escapeHtml(item.name || item.menuId)}</span>
             <span class="item-qty">x${item.quantity || item.qty || 1}</span>
           </div>
         `).join('');
@@ -430,15 +506,15 @@
         card.innerHTML = `
           <div class="ticket-header">
             <div class="order-id-group">
-              <span class="order-id">#${o.id}</span>
-              <span class="order-type-badge ${isTakeaway ? 'takeaway' : ''}">${o.orderType || 'Dine-In'}</span>
+              <span class="order-id">#${escapeHtml(String(o.id))}</span>
+              <span class="order-type-badge ${isTakeaway ? 'takeaway' : ''}">${escapeHtml(o.orderType || 'Dine-In')}</span>
             </div>
             <span class="timer-badge">⏱️ ${elapsed.text}</span>
           </div>
 
           <div class="ticket-sub">
-            <div class="customer-name">👤 ${o.customerName || 'Pelanggan'}</div>
-            ${o.notes ? `<div class="order-note">📝 Catatan: ${o.notes}</div>` : ''}
+            <div class="customer-name">👤 ${escapeHtml(o.customerName || 'Pelanggan')}</div>
+            ${o.notes ? `<div class="order-note">📝 Catatan: ${escapeHtml(o.notes)}</div>` : ''}
           </div>
 
           <div class="ticket-body">
@@ -464,6 +540,9 @@
         targetOrder.status = newStatus;
         if (newStatus === 'COMPLETED' || newStatus === 'SELESAI') {
           kitchenOrders = kitchenOrders.filter(o => String(o.id) !== String(orderId));
+          showToast(`Pesanan #${orderId} telah selesai diproses!`, 'success');
+        } else if (newStatus === 'COOKING') {
+          showToast(`Pesanan #${orderId} sedang dimasak...`, 'info');
         }
         renderKDS();
       }
@@ -483,9 +562,11 @@
         const data = await res.json();
         if (!data.success) {
           console.warn('REST status update returned failure:', data);
+          showToast(data.message || 'Gagal mengubah status di server', 'error');
         }
       } catch (e) {
         console.error('Error REST API update status:', e);
+        showToast('Gagal menghubungi server untuk update status', 'error');
       }
     }
 

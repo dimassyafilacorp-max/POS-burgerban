@@ -25,7 +25,7 @@
   <script>
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const username = document.getElementById('username').value;
+      const username = document.getElementById('username').value.trim();
       const password = document.getElementById('password').value;
 
       try {
@@ -37,11 +37,19 @@
         
         const data = await res.json();
         if (data.success) {
-          localStorage.setItem('role', data.role);
-          localStorage.setItem('username', data.username);
+          // Simpan objek user secara konsisten (disimpan sebagai string JSON & key individual)
+          const userData = {
+            username: data.username,
+            role: data.role.toLowerCase() // Normalisasi ke huruf kecil ('admin' / 'kasir')
+          };
           
-          if (data.role === 'admin') {
-            window.location.href = '/admin.html';
+          localStorage.setItem('user', JSON.stringify(userData));
+          localStorage.setItem('role', userData.role);
+          localStorage.setItem('username', userData.username);
+          
+          // Redirect sesuai role
+          if (userData.role === 'admin' || userData.role === 'owner') {
+            window.location.href = '/laporan.html';
           } else {
             window.location.href = '/pos.html';
           }

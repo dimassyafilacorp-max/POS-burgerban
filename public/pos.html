@@ -63,7 +63,7 @@
     .search-input-wrap input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1); }
     .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 16px; }
     
-    /* FITUR RELOAD BUTTON STYLING */
+    /* RELOAD BUTTON STYLING */
     .btn-reload {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -365,20 +365,132 @@
     .brand-shopee { color: #ee4d2d; font-weight: 800; font-size: 15px; }
     .brand-kredivo { color: #ff6b00; font-weight: 800; font-size: 15px; }
     .brand-akulaku { color: #e60012; font-weight: 800; font-size: 15px; }
+
+    /* MODAL KONFIRMASI HAPUS */
+    .confirm-modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .confirm-modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .confirm-modal-box {
+      background: #ffffff;
+      width: 90%;
+      max-width: 400px;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 16px;
+    }
+    .confirm-icon {
+      width: 54px;
+      height: 54px;
+      background: #fee2e2;
+      color: var(--danger);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+    }
+    .confirm-title { font-size: 18px; font-weight: 800; color: var(--text-dark); }
+    .confirm-desc { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+    .confirm-actions { display: flex; gap: 10px; width: 100%; margin-top: 5px; }
+    .btn-confirm-cancel {
+      flex: 1;
+      background: #f3f4f6;
+      border: 1px solid var(--border);
+      color: var(--text-dark);
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-confirm-delete {
+      flex: 1;
+      background: var(--danger);
+      border: none;
+      color: white;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-confirm-delete:hover { background: #dc2626; }
+
+    /* TOAST NOTIFICATION CONTAINER */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 2000;
+      pointer-events: none;
+    }
+    .toast-item {
+      pointer-events: auto;
+      min-width: 280px;
+      max-width: 360px;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 12px 16px;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+      border-left: 4px solid var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dark);
+      animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .toast-item.success { border-left-color: var(--primary); }
+    .toast-item.error { border-left-color: var(--danger); }
+    .toast-item.warning { border-left-color: var(--warning); }
+    .toast-item.info { border-left-color: var(--accent-blue); }
+
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes fadeOut {
+      from { transform: translateX(0); opacity: 1; }
+      to { transform: translateX(100%); opacity: 0; }
+    }
   </style>
 </head>
 <body>
 
-  <!-- TOPBAR -->
+  <!-- TOPBAR REVISI -->
   <header class="topbar">
     <div class="topbar-left">
       <span>🍔 BURGERBAN POS</span>
     </div>
     <nav class="topbar-nav">
-      <a href="/pos.html" class="active">Transaksi</a>
+      <a href="/pos.html" class="active">Kasir (POS)</a>
       <a href="/kds.html" target="_blank">Dapur (KDS)</a>
-      <a href="/laporan.html">Laporan</a>
-      <a href="/admin.html">Restock</a>
+      <!-- MENAMBAHKAN ID "btn-back-office" AGAR BISA KITA KONTROL VIA JS -->
+      <a href="/laporan.html" id="btn-back-office" onclick="handleBackOfficeAccess(event)">Back Office</a>
     </nav>
     <div class="topbar-right">
       <span class="user-badge" id="user-display">Kasir</span>
@@ -492,7 +604,7 @@
 
   </div>
 
-  <!-- MODAL PEMBAYARAN KOMPLEKS -->
+  <!-- MODAL PEMBAYARAN -->
   <div class="payment-modal-overlay" id="paymentModal">
     <div class="payment-modal">
       <div class="pay-header">
@@ -556,21 +668,98 @@
     </div>
   </div>
 
+  <!-- MODAL DIALOG KONFIRMASI HAPUS -->
+  <div class="confirm-modal-overlay" id="confirmDeleteModal">
+    <div class="confirm-modal-box">
+      <div class="confirm-icon">🗑️</div>
+      <div class="confirm-title">Konfirmasi Hapus</div>
+      <div class="confirm-desc" id="confirmDeleteMsg">Apakah Anda yakin ingin menghapus transaksi ini? Tindakan ini tidak dapat dibatalkan.</div>
+      <div class="confirm-actions">
+        <button class="btn-confirm-cancel" onclick="closeConfirmDeleteModal()">Batal</button>
+        <button class="btn-confirm-delete" id="btnExecuteDelete">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTAINER UNTUK TOAST NOTIFIKASI -->
+  <div class="toast-container" id="toastContainer"></div>
+
   <script>
-    // Inisialisasi Koneksi Socket.IO
+    // State Global
+    let cart = [];
+    let recentOrders = [];
+    let menuList = [];
+    let calcResult = { subtotal: 0, discountAmount: 0, grandTotal: 0 };
+    let latestInventory = { bun: 0, patty: 0, cheese: 0 };
+    let activeCategory = 'all';
+    let selectedMethod = 'Cash';
+    let paidAmount = 0;
+    let pendingDeleteOrderId = null;
+
+    // Resep Fallback Utama
+    const DEFAULT_RECIPES = {
+      'M1': { bun: 1, patty: 1, cheese: 0 },
+      'M2': { bun: 1, patty: 2, cheese: 2 }
+    };
+
+    // Socket.IO
     const socket = io();
 
+    // User Session Info
     const currentRole = (localStorage.getItem('role') || '').toLowerCase();
     const currentUsername = localStorage.getItem('username') || 'Guest';
 
     if (!localStorage.getItem('role')) {
-      alert('Silakan login terlebih dahulu!');
       window.location.href = '/login.html';
     } else {
       document.getElementById('user-display').innerText = `${currentUsername} (${currentRole.toUpperCase()})`;
     }
 
+    // --- LOGIKA SEMBUNYIKAN TOMBOL BACK OFFICE JIKA LOGIN SEBAGAI KASIR ---
+    const btnBackOffice = document.getElementById('btn-back-office');
+    if (btnBackOffice && currentRole === 'kasir') {
+      btnBackOffice.style.display = 'none';
+    }
+
     document.getElementById('current-date').innerText = new Date().toLocaleDateString('id-ID');
+
+    // Utility Functions
+    function escapeHtml(str) {
+      if (typeof str !== 'string') return str;
+      return str.replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+    }
+
+    function handleBackOfficeAccess(event) {
+      if (currentRole === 'kasir') {
+        event.preventDefault();
+        showToast('Akses Ditolak! Akun Kasir tidak diizinkan mengakses Back Office.', 'error');
+        return false;
+      }
+      window.location.href = '/laporan.html';
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast-item ${type}`;
+      
+      let icon = '✅';
+      if (type === 'error') icon = '❌';
+      if (type === 'warning') icon = '⚠️';
+      if (type === 'info') icon = 'ℹ️';
+
+      toast.innerHTML = `<span>${icon}</span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.animation = 'fadeOut 0.3s forwards';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
 
     function logout() {
       fetch('/api/logout', { method: 'POST' }).finally(() => {
@@ -578,22 +767,6 @@
         window.location.href = '/login.html';
       });
     }
-
-    let cart = [];
-    let recentOrders = [];
-    let menuList = [];
-    let calcResult = { subtotal: 0, discountAmount: 0, grandTotal: 0 };
-    let latestInventory = { bun: 0, patty: 0, cheese: 0 };
-    let activeCategory = 'all';
-
-    let selectedMethod = 'Cash';
-    let paidAmount = 0;
-
-    // Resep Menu untuk Validasi Stok
-    const MENU_RECIPES = {
-      'M1': { bun: 1, patty: 1, cheese: 0 },
-      'M2': { bun: 1, patty: 2, cheese: 2 }
-    };
 
     function getMenuImage(name) {
       const lower = name.toLowerCase();
@@ -603,6 +776,26 @@
       return 'https://images.unsplash.com/photo-1561758033-d89a9ad46330?w=300&auto=format&fit=crop&q=60';
     }
 
+    // Modal Confirmation Handlers
+    function openConfirmDeleteModal(orderId) {
+      pendingDeleteOrderId = orderId;
+      document.getElementById('confirmDeleteMsg').innerText = `Apakah Anda yakin ingin menghapus transaksi ID: #${orderId}? Data yang dihapus tidak dapat dikembalikan.`;
+      document.getElementById('confirmDeleteModal').classList.add('active');
+    }
+
+    function closeConfirmDeleteModal() {
+      pendingDeleteOrderId = null;
+      document.getElementById('confirmDeleteModal').classList.remove('active');
+    }
+
+    document.getElementById('btnExecuteDelete').onclick = async () => {
+      if (!pendingDeleteOrderId) return;
+      const orderId = pendingDeleteOrderId;
+      closeConfirmDeleteModal();
+      await executeDeleteOrder(orderId);
+    };
+
+    // Data Fetching
     async function fetchMenu() {
       try {
         const res = await fetch('/api/menu');
@@ -629,7 +822,6 @@
       }
     }
 
-    /* FUNGSI RELOAD MANUAL */
     async function reloadAllData() {
       const btn = document.getElementById('btnReload');
       btn.classList.add('refreshing');
@@ -637,8 +829,9 @@
 
       try {
         await Promise.all([fetchMenu(), fetchInitialData()]);
+        showToast('Data berhasil diperbarui!', 'success');
       } catch (err) {
-        console.error("Gagal memperbarui data:", err);
+        showToast('Gagal memperbarui data dari server', 'error');
       } finally {
         setTimeout(() => {
           btn.classList.remove('refreshing');
@@ -647,10 +840,7 @@
       }
     }
 
-    fetchMenu();
-    fetchInitialData();
-
-    /* LISTEN EVENT SOCKET.IO REAL-TIME */
+    // Socket Events
     socket.on('initial_data', data => {
       latestInventory = data.inventory || { bun: 0, patty: 0, cheese: 0 };
       updateStok(latestInventory);
@@ -679,6 +869,13 @@
       renderHistory();
     });
 
+    // Menu & Cart Logic
+    function getRecipeForMenu(menuId) {
+      const found = menuList.find(m => String(m.id) === String(menuId));
+      if (found && found.recipe) return found.recipe;
+      return DEFAULT_RECIPES[menuId] || {};
+    }
+
     function renderMenuCards() {
       const container = document.getElementById('menu-container');
       if (!menuList) return;
@@ -690,7 +887,7 @@
         if (searchQuery && !m.name.toLowerCase().includes(searchQuery)) return;
         if (activeCategory !== 'all' && (m.category || 'burger').toLowerCase() !== activeCategory) return;
 
-        const recipe = MENU_RECIPES[m.id] || {};
+        const recipe = getRecipeForMenu(m.id);
         let isOutOfStock = false;
         let emptyIngredients = [];
 
@@ -702,7 +899,7 @@
         card.className = `product-card ${isOutOfStock ? 'disabled' : ''}`;
         card.onclick = () => {
           if (isOutOfStock) {
-            alert(`⚠️ Menu "${m.name}" tidak dapat dipilih karena bahan baku habis (${emptyIngredients.join(', ')}).`);
+            showToast(`Menu "${m.name}" habis (${emptyIngredients.join(', ')})`, 'warning');
             return;
           }
           addToCart(m.id, m.name, m.price);
@@ -712,9 +909,9 @@
 
         card.innerHTML = `
           ${isOutOfStock ? `<span class="out-stock-badge">KOSONG</span>` : ''}
-          <img src="${imgUrl}" class="product-img" alt="${m.name}">
+          <img src="${imgUrl}" class="product-img" alt="${escapeHtml(m.name)}">
           <div class="product-info">
-            <div class="product-title">${m.name}</div>
+            <div class="product-title">${escapeHtml(m.name)}</div>
             <div class="product-price">Rp ${m.price.toLocaleString('id-ID')}</div>
           </div>
         `;
@@ -744,12 +941,12 @@
     }
 
     function validateStockAvailability(menuId, additionalQty = 1) {
-      const recipe = MENU_RECIPES[menuId];
+      const recipe = getRecipeForMenu(menuId);
       if (!recipe) return true;
 
       let currentNeeded = { bun: 0, patty: 0, cheese: 0 };
       cart.forEach(item => {
-        const itemRecipe = MENU_RECIPES[item.menuId];
+        const itemRecipe = getRecipeForMenu(item.menuId);
         if (itemRecipe) {
           currentNeeded.bun += (itemRecipe.bun || 0) * item.quantity;
           currentNeeded.patty += (itemRecipe.patty || 0) * item.quantity;
@@ -757,9 +954,9 @@
         }
       });
 
-      if (currentNeeded.bun + ((recipe.bun || 0) * additionalQty) > (latestInventory.bun ?? 0)) { alert("Stok Roti tidak mencukupi!"); return false; }
-      if (currentNeeded.patty + ((recipe.patty || 0) * additionalQty) > (latestInventory.patty ?? 0)) { alert("Stok Patty tidak mencukupi!"); return false; }
-      if (currentNeeded.cheese + ((recipe.cheese || 0) * additionalQty) > (latestInventory.cheese ?? 0)) { alert("Stok Keju tidak mencukupi!"); return false; }
+      if (currentNeeded.bun + ((recipe.bun || 0) * additionalQty) > (latestInventory.bun ?? 0)) { showToast("Stok Roti tidak mencukupi!", 'warning'); return false; }
+      if (currentNeeded.patty + ((recipe.patty || 0) * additionalQty) > (latestInventory.patty ?? 0)) { showToast("Stok Patty tidak mencukupi!", 'warning'); return false; }
+      if (currentNeeded.cheese + ((recipe.cheese || 0) * additionalQty) > (latestInventory.cheese ?? 0)) { showToast("Stok Keju tidak mencukupi!", 'warning'); return false; }
 
       return true;
     }
@@ -796,7 +993,7 @@
           itemEl.className = 'cart-item-card';
           itemEl.innerHTML = `
             <div class="cart-item-info">
-              <div class="cart-item-name">${item.name}</div>
+              <div class="cart-item-name">${escapeHtml(item.name)}</div>
               <div class="cart-item-price">Rp ${item.price.toLocaleString('id-ID')}</div>
             </div>
             <div class="qty-controls">
@@ -821,11 +1018,11 @@
       document.getElementById('grand-total-val').innerText = grandTotal.toLocaleString('id-ID');
     }
 
-    /* MODAL PEMBAYARAN */
+    // Modal Pembayaran
     function openPaymentModal() {
       const customerName = document.getElementById('customerName').value.trim();
-      if (!customerName) return alert('Silakan isi nama pelanggan atau nomor meja terlebih dahulu!');
-      if (cart.length === 0) return alert('Keranjang belanjaan masih kosong!');
+      if (!customerName) return showToast('Isi nama pelanggan / no meja terlebih dahulu!', 'warning');
+      if (cart.length === 0) return showToast('Keranjang belanjaan masih kosong!', 'warning');
 
       const total = calcResult.grandTotal;
       document.getElementById('payModalTotal').innerText = `Rp ${total.toLocaleString('id-ID')}`;
@@ -898,7 +1095,7 @@
 
     async function confirmPayment() {
       if (paidAmount < calcResult.grandTotal) {
-        return alert('Jumlah pembayaran tunai kurang dari total tagihan!');
+        return showToast('Jumlah pembayaran tunai kurang dari total tagihan!', 'error');
       }
 
       const customerName = document.getElementById('customerName').value.trim();
@@ -925,7 +1122,7 @@
         
         const data = await res.json();
         if (data.success) {
-          alert(`Pembayaran Berhasil via [${selectedMethod}]!\nKembalian: Rp ${change.toLocaleString('id-ID')}`);
+          showToast(`Pembayaran Berhasil via [${selectedMethod}]!`, 'success');
           printReceipt({ ...data.data, notes, paymentMethod: selectedMethod, paidAmount, changeAmount: change });
           
           cart = [];
@@ -934,10 +1131,10 @@
           renderCart();
           closePaymentModal();
         } else {
-          alert(data.message || 'Gagal memproses transaksi.');
+          showToast(data.message || 'Gagal memproses transaksi.', 'error');
         }
       } catch (err) {
-        alert("Gagal memproses transaksi pesanan.");
+        showToast("Gagal memproses transaksi pesanan.", 'error');
       }
     }
 
@@ -949,11 +1146,11 @@
           <body style="font-family: monospace; font-size: 12px; padding: 10px;">
             <center><h2>BURGERBAN</h2></center>
             <hr>
-            <div>ID: ${orderData.id}</div>
-            <div>Pelanggan: ${orderData.customerName} (${orderData.orderType})</div>
-            <div>Metode: ${orderData.paymentMethod || 'Cash'}</div>
+            <div>ID: ${escapeHtml(String(orderData.id))}</div>
+            <div>Pelanggan: ${escapeHtml(orderData.customerName)} (${escapeHtml(orderData.orderType)})</div>
+            <div>Metode: ${escapeHtml(orderData.paymentMethod || 'Cash')}</div>
             <hr>
-            ${itemsList.map(i => `<div>${i.name} x${i.quantity} - Rp ${(i.price * i.quantity).toLocaleString('id-ID')}</div>`).join('')}
+            ${itemsList.map(i => `<div>${escapeHtml(i.name)} x${i.quantity} - Rp ${(i.price * i.quantity).toLocaleString('id-ID')}</div>`).join('')}
             <hr>
             <div>Diskon: Rp ${(orderData.discount_amount || orderData.discountAmount || 0).toLocaleString('id-ID')}</div>
             <div><b>TOTAL: Rp ${(orderData.total || 0).toLocaleString('id-ID')}</b></div>
@@ -967,24 +1164,25 @@
       setTimeout(() => { receiptWindow.print(); receiptWindow.close(); }, 250);
     }
 
-    async function deleteOrder(orderId) {
+    function deleteOrder(orderId) {
       if (currentRole !== 'admin') {
-        alert('❌ Akses ditolak! Hanya Admin yang berhak menghapus transaksi.');
+        showToast('Akses ditolak! Hanya Admin yang berhak menghapus.', 'error');
         return;
       }
+      openConfirmDeleteModal(orderId);
+    }
 
-      if (!confirm(`Apakah Anda yakin ingin menghapus transaksi ID: ${orderId}?`)) return;
-
+    async function executeDeleteOrder(orderId) {
       try {
         const res = await fetch(`/api/orders/${orderId}`, { method: 'DELETE' });
         const data = await res.json();
         if (data.success) {
-          alert('Transaksi berhasil dihapus.');
+          showToast(`Transaksi #${orderId} berhasil dihapus.`, 'success');
         } else {
-          alert(data.message || 'Gagal menghapus transaksi.');
+          showToast(data.message || 'Gagal menghapus transaksi.', 'error');
         }
       } catch (err) {
-        alert('Terjadi kesalahan saat menghapus transaksi.');
+        showToast('Terjadi kesalahan saat menghapus transaksi.', 'error');
       }
     }
 
@@ -996,31 +1194,46 @@
         return;
       }
 
-      recentOrders.slice(0, 5).forEach(o => {
+      recentOrders.slice(0, 5).forEach((o) => {
         const tr = document.createElement('tr');
         const showDeleteBtn = currentRole === 'admin';
         
         tr.innerHTML = `
-          <td><b>${o.id}</b></td>
-          <td>${o.customerName}</td>
-          <td>${o.orderType}</td>
+          <td><b>${escapeHtml(String(o.id))}</b></td>
+          <td>${escapeHtml(o.customerName)}</td>
+          <td>${escapeHtml(o.orderType)}</td>
           <td>Rp ${(o.total || 0).toLocaleString('id-ID')}</td>
-          <td><b>${o.status || 'PENDING'}</b></td>
+          <td><b>${escapeHtml(o.status || 'PENDING')}</b></td>
           <td>
-            <button style="border:none; background:none; cursor:pointer;" onclick="printReceipt(${JSON.stringify(o).replace(/"/g, '&quot;')})">🖨️</button>
-            ${showDeleteBtn ? `<button style="border:none; background:none; cursor:pointer; color:var(--danger); margin-left:6px;" onclick="deleteOrder('${o.id}')" title="Hapus Transaksi (Admin)">🗑️</button>` : ''}
+            <button style="border:none; background:none; cursor:pointer;" class="btn-print-action">🖨️</button>
+            ${showDeleteBtn ? `<button style="border:none; background:none; cursor:pointer; color:var(--danger); margin-left:6px;" class="btn-delete-action" title="Hapus Transaksi (Admin)">🗑️</button>` : ''}
           </td>
         `;
+
+        tr.querySelector('.btn-print-action').onclick = () => printReceipt(o);
+        if (showDeleteBtn) {
+          tr.querySelector('.btn-delete-action').onclick = () => deleteOrder(String(o.id));
+        }
+
         tbody.appendChild(tr);
       });
     }
 
+    // Keyboard Shortcuts & Global Events
     document.addEventListener('keydown', (e) => {
       if (e.key === 'F2') {
         e.preventDefault();
         document.getElementById('searchInput').focus();
       }
+      if (e.key === 'Escape') {
+        closePaymentModal();
+        closeConfirmDeleteModal();
+      }
     });
+
+    // Inisialisasi awal
+    fetchMenu();
+    fetchInitialData();
   </script>
 </body>
 </html>

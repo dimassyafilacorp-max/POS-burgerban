@@ -4,24 +4,47 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin & Restock - Burgerban</title>
+
+  <!-- Script Proteksi Role & Autentikasi Session -->
+  <script>
+    (function checkAuthEarly() {
+      const userRole = (localStorage.getItem('role') || '').toLowerCase();
+      const username = localStorage.getItem('username');
+
+      // 1. Jika belum login, simpan notifikasi dan redirect ke login
+      if (!username) {
+        sessionStorage.setItem('accessDeniedMsg', 'Silakan login terlebih dahulu untuk mengakses halaman Admin!');
+        window.location.href = '/login.html';
+        return;
+      }
+
+      // 2. Jika role bukan admin (misal kasir), blokir akses ke Back Office/Admin
+      if (userRole !== 'admin') {
+        sessionStorage.setItem('accessDeniedMsg', 'Akses Ditolak! Anda tidak memiliki izin Admin untuk mengakses Panel Kontrol ini.');
+        window.location.href = '/pos.html';
+        return;
+      }
+    })();
+  </script>
+
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --primary: #10b981;
       --primary-hover: #059669;
-      --bg-main: #f3f4f6;
+      --bg-main: #f8fafc;
       --surface: #ffffff;
-      --text-dark: #1f2937;
-      --text-muted: #6b7280;
-      --border: #e5e7eb;
+      --text-dark: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
       --danger: #ef4444;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
     body { background-color: var(--bg-main); color: var(--text-dark); min-height: 100vh; display: flex; flex-direction: column; }
 
-    /* TOP NAVBAR */
+    /* TOP NAVBAR REVISED */
     .topbar {
       background: var(--surface);
       height: 56px;
@@ -29,41 +52,62 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 20px;
+      padding: 0 24px;
       position: sticky;
       top: 0;
       z-index: 100;
     }
-    .topbar-left { display: flex; align-items: center; gap: 15px; font-weight: 800; font-size: 18px; color: var(--primary); }
-    .topbar-nav { display: flex; gap: 8px; font-size: 13px; font-weight: 600; }
-    .topbar-nav a { text-decoration: none; color: var(--text-muted); padding: 6px 12px; border-radius: 20px; transition: 0.2s; }
-    .topbar-nav a:hover, .topbar-nav a.active { color: var(--primary-hover); background: #d1fae5; }
-    .topbar-right { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .topbar-left { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; color: var(--primary-hover); }
+    .topbar-nav { display: flex; gap: 12px; font-size: 13px; font-weight: 600; }
+    .topbar-nav a { text-decoration: none; color: var(--text-muted); padding: 6px 14px; border-radius: 20px; transition: 0.2s; }
+    .topbar-nav a:hover, .topbar-nav a.active { color: var(--primary-hover); background: #ecfdf5; }
+    .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
     
+    /* NOTIFIKASI BAR AKSES DITOLAK */
+    .access-alert {
+      display: none;
+      background: #fef2f2;
+      border-bottom: 1px solid #fca5a5;
+      color: #b91c1c;
+      padding: 10px 24px;
+      font-size: 13px;
+      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+      animation: fadeIn 0.3s ease-in-out;
+    }
+    .access-alert.active { display: flex; }
+    .access-alert-close { cursor: pointer; font-size: 16px; border: none; background: transparent; color: #b91c1c; font-weight: bold; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
     /* Tombol Reload Nav */
     .btn-reload {
-      background: #f3f4f6;
-      color: #3730a3;
+      background: #f1f5f9;
+      color: #334155;
       border: 1px solid var(--border);
-      padding: 5px 12px;
+      padding: 6px 12px;
       border-radius: 20px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       transition: all 0.2s;
     }
-    .btn-reload:hover { background: #e0e7ff; }
+    .btn-reload:hover { background: #e2e8f0; }
     .reload-icon { display: inline-block; transition: transform 0.4s ease; }
 
-    .user-badge { background: #f3f4f6; padding: 6px 12px; border-radius: 20px; font-weight: 600; }
-    .btn-logout { background: #fee2e2; color: var(--danger); border: none; padding: 6px 12px; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    .user-badge { background: #f1f5f9; padding: 6px 14px; border-radius: 20px; font-weight: 600; }
+    .btn-logout { background: #fee2e2; color: var(--danger); border: none; padding: 6px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; }
     .btn-logout:hover { background: #fca5a5; }
 
     /* CONTAINER */
-    .main-container { padding: 24px; max-width: 1400px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 20px; }
+    .main-container { padding: 24px; max-width: 1300px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 20px; }
     .page-title { font-size: 20px; font-weight: 800; color: var(--text-dark); }
 
     /* GRID FORMS */
@@ -87,7 +131,7 @@
       padding: 10px 14px;
       border: 1px solid var(--border);
       border-radius: 8px;
-      font-size: 14px;
+      font-size: 13px;
       outline: none;
       transition: 0.2s;
     }
@@ -96,10 +140,10 @@
     .btn-primary {
       background: var(--primary);
       color: white;
-      padding: 12px;
+      padding: 10px 16px;
       border-radius: 8px;
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13px;
       border: none;
       cursor: pointer;
       transition: 0.2s;
@@ -122,37 +166,42 @@
 </head>
 <body>
 
-  <!-- TOPBAR -->
+  <!-- TOPBAR REVISED -->
   <header class="topbar">
     <div class="topbar-left">
-      <span>🍔 BURGERBAN POS</span>
+      <span>🍔 BURGERBAN BACK OFFICE</span>
     </div>
     <nav class="topbar-nav">
-      <a href="/pos.html">Transaksi</a>
+      <a href="/pos.html">Kasir (POS)</a>
       <a href="/kds.html" target="_blank">Dapur (KDS)</a>
-      <a href="/laporan.html">Laporan</a>
-      <a href="/admin.html" class="active">Restock</a>
+      <a href="/laporan.html" class="active">Back Office</a>
     </nav>
     <div class="topbar-right">
       <!-- TOMBOL RELOAD DI NAVBAR -->
       <button id="reload-btn" class="btn-reload" onclick="handleManualReload()" title="Reload Data Admin">
-        <span id="reload-icon" class="reload-icon">🔄</span> Reload
+        <span id="reload-icon" class="reload-icon">🔄</span> Reload Data
       </button>
 
-      <span class="user-badge" id="user-display">Admin</span>
+      <span class="user-badge" id="user-display">Admin (Owner)</span>
       <button class="btn-logout" onclick="logout()">Logout</button>
     </div>
   </header>
 
+  <!-- NOTIFIKASI BAR AKSES DITOLAK -->
+  <div class="access-alert" id="accessAlert">
+    <span id="accessAlertText">⚠️ Akses Ditolak! Anda tidak memiliki izin untuk melihat halaman ini.</span>
+    <button class="access-alert-close" onclick="closeAccessAlert()">✕</button>
+  </div>
+
   <!-- MAIN CONTAINER -->
   <div class="main-container">
-    <div class="page-title">⚙️ Panel Kontrol Admin & Grafik Penjualan</div>
+    <div class="page-title">⚙️ Panel Kontrol Restock & Menu</div>
 
     <!-- FORMS GRID -->
     <div class="grid-two">
       <!-- Form Restock Bahan Baku -->
       <div class="card">
-        <div class="card-title">Tambah Stok Bahan Baku</div>
+        <div class="card-title">Tambah Stok Bahan Baku (Restock)</div>
         <div class="form-group">
           <select id="ingredientSelect" class="form-control">
             <option value="bun">🍞 Roti (Bun)</option>
@@ -192,22 +241,38 @@
   </div>
 
   <script>
-    // System Auth Verification Check
+    // Memeriksa dan menampilkan Notifikasi Akses Ditolak jika ada pesan di sessionStorage
+    function checkAccessDeniedAlert() {
+      const msg = sessionStorage.getItem('accessDeniedMsg');
+      if (msg) {
+        document.getElementById('accessAlertText').innerText = `⚠️ ${msg}`;
+        document.getElementById('accessAlert').classList.add('active');
+        sessionStorage.removeItem('accessDeniedMsg');
+      }
+    }
+
+    function closeAccessAlert() {
+      document.getElementById('accessAlert').classList.remove('active');
+    }
+
+    // System Auth Verification Check via API
     async function checkAuth() {
       try {
         const res = await fetch('/api/me');
         const data = await res.json();
         if (!data.loggedIn || data.user?.role !== 'admin') {
-          alert('Akses khusus Admin!');
+          sessionStorage.setItem('accessDeniedMsg', 'Akses Ditolak! Khusus untuk Admin.');
           window.location.href = '/pos.html';
         } else {
           document.getElementById('user-display').innerText = `${data.user.username} (${data.user.role})`;
         }
       } catch (err) {
+        sessionStorage.setItem('accessDeniedMsg', 'Sesi berakhir. Silakan login kembali.');
         window.location.href = '/login.html';
       }
     }
     checkAuth();
+    checkAccessDeniedAlert();
 
     async function logout() {
       await fetch('/api/logout', { method: 'POST' });
@@ -278,7 +343,7 @@
     // Load pertama kali
     fetchChartData();
 
-    // Polling REST API setiap 5 detik (menggantikan socket)
+    // Polling REST API setiap 5 detik
     setInterval(fetchChartData, 5000);
 
     // Endpoint Submissions
