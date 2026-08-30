@@ -703,6 +703,7 @@
   <script>
     let rawOrders = [];
     let menuItems = [];
+    let customerListCache = [];
     let outlets = [
       { id: 'OUT-01', name: 'Burgerban Genteng Main', address: 'Jl. Raya Genteng No. 10', phone: '08123456789', status: 'Aktif' }
     ];
@@ -753,6 +754,16 @@
       }
     });
 
+    // Helper Aman Escape HTML
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
     // Render User Info dari localStorage
     function renderUserInfo() {
       const username = localStorage.getItem('username');
@@ -783,7 +794,6 @@
     }
 
     async function loadAllData() {
-      // Isolasi Penanganan Error Terpisah Antara Initial Data dan Menu
       try {
         const resInit = await fetch('/api/initial-data');
         if (resInit.ok) {
@@ -821,7 +831,6 @@
     function updateDashboardMetrics(data) {
       const orders = data.orders || [];
       
-      // Menghitung omzet khusus hari ini (zona waktu lokal)
       const now = new Date();
       const todayOrders = orders.filter(o => {
         const d = o.createdAt ? new Date(o.createdAt) : new Date();
@@ -844,7 +853,6 @@
       const ctx = document.getElementById('revenueChart').getContext('2d');
       if (chartInstance) chartInstance.destroy();
 
-      // Menghitung omzet harian 7 hari terakhir secara presisi berpatokan pada tanggal lokal
       const days = ['Ming', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
       const today = new Date();
       today.setHours(23, 59, 59, 999);
@@ -858,7 +866,6 @@
         d.setDate(today.getDate() - i);
         labels.push(days[d.getDay()]);
         
-        // Simpan tanggal berformat YYYY-MM-DD lokal untuk pemetaan akurat
         const yr = d.getFullYear();
         const mo = String(d.getMonth() + 1).padStart(2, '0');
         const dt = String(d.getDate()).padStart(2, '0');
@@ -923,18 +930,26 @@
         const name = m.name || m.title || 'Tanpa Nama';
         const price = m.price !== undefined ? m.price : (m.harga || 0);
         const category = m.category || m.jenis || 'Lainnya';
-        const escapedName = name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
         tr.innerHTML = `
-          <td><b>${m.id}</b></td>
-          <td>${name}</td>
-          <td><span style="text-transform: capitalize;" class="badge badge-success">${category}</span></td>
+          <td><b>${escapeHtml(m.id)}</b></td>
+          <td>${escapeHtml(name)}</td>
+          <td><span style="text-transform: capitalize;" class="badge badge-success">${escapeHtml(category)}</span></td>
           <td>Rp ${Number(price).toLocaleString('id-ID')}</td>
           <td>
-            <button class="btn btn-edit" onclick="editMenu('${m.id}', '${escapedName}', '${category}', ${price})">✏️ Edit</button>
-            <button class="btn btn-danger" onclick="confirmDeleteMenu('${m.id}', '${escapedName}')">🗑️ Hapus</button>
+            <button class="btn btn-edit btn-edit-menu">✏️ Edit</button>
+            <button class="btn btn-danger btn-delete-menu">🗑️ Hapus</button>
           </td>
         `;
+
+        // Menggunakan Event Listener demi Keamanan String
+        tr.querySelector('.btn-edit-menu').addEventListener('click', () => {
+          editMenu(m.id, name, category, price);
+        });
+        tr.querySelector('.btn-delete-menu').addEventListener('click', () => {
+          confirmDeleteMenu(m.id, name);
+        });
+
         tbody.appendChild(tr);
       });
     }
@@ -1004,15 +1019,19 @@
       tbody.innerHTML = '';
       outlets.forEach(o => {
         const tr = document.createElement('tr');
-        const escapedName = o.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
         tr.innerHTML = `
-          <td><b>${o.id}</b></td>
-          <td>${o.name}</td>
-          <td>${o.address}</td>
-          <td>${o.phone}</td>
-          <td><span class="badge badge-success">${o.status}</span></td>
-          <td><button class="btn btn-danger" onclick="confirmDeleteOutlet('${o.id}', '${escapedName}')">🗑️ Hapus</button></td>
+          <td><b>${escapeHtml(o.id)}</b></td>
+          <td>${escapeHtml(o.name)}</td>
+          <td>${escapeHtml(o.address)}</td>
+          <td>${escapeHtml(o.phone)}</td>
+          <td><span class="badge badge-success">${escapeHtml(o.status)}</span></td>
+          <td><button class="btn btn-danger btn-delete-outlet">🗑️ Hapus</button></td>
         `;
+
+        tr.querySelector('.btn-delete-outlet').addEventListener('click', () => {
+          confirmDeleteOutlet(o.id, o.name);
+        });
+
         tbody.appendChild(tr);
       });
     }
@@ -1063,11 +1082,11 @@
 
           const tr = document.createElement('tr');
           tr.innerHTML = `
-            <td><b>#${o.id}</b></td>
+            <td><b>#${escapeHtml(o.id)}</b></td>
             <td>${dateObj.toLocaleString('id-ID')}</td>
-            <td>${o.customerName || 'Guest'}</td>
-            <td>${o.orderType || 'Dine In'}</td>
-            <td>${o.paymentMethod || 'Cash'}</td>
+            <td>${escapeHtml(o.customerName || 'Guest')}</td>
+            <td>${escapeHtml(o.orderType || 'Dine In')}</td>
+            <td>${escapeHtml(o.paymentMethod || 'Cash')}</td>
             <td><b>Rp ${(Number(o.total) || 0).toLocaleString('id-ID')}</b></td>
           `;
           tbody.appendChild(tr);
@@ -1112,28 +1131,31 @@
 
     function exportToCSV() {
       if (rawOrders.length === 0) return alert('Tidak ada data untuk diexport!');
-      let csvContent = "data:text/csv;charset=utf-8,ID,Waktu,Pelanggan,Tipe,Metode Bayar,Total\n";
+      
+      let csvLines = ["ID,Waktu,Pelanggan,Tipe,Metode Bayar,Total"];
       
       rawOrders.forEach(o => {
         const dateObj = o.createdAt ? new Date(o.createdAt) : new Date();
         const row = [
-          o.id,
+          `"${o.id || ''}"`,
           `"${dateObj.toLocaleString('id-ID')}"`,
-          `"${o.customerName || 'Guest'}"`,
-          o.orderType || 'Dine In',
-          o.paymentMethod || 'Cash',
+          `"${(o.customerName || 'Guest').replace(/"/g, '""')}"`,
+          `"${o.orderType || 'Dine In'}"`,
+          `"${o.paymentMethod || 'Cash'}"`,
           o.total || 0
         ].join(",");
-        csvContent += row + "\n";
+        csvLines.push(row);
       });
 
-      const encodedUri = encodeURI(csvContent);
+      const blob = new Blob([csvLines.join("\n")], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
+      link.setAttribute("href", url);
       link.setAttribute("download", `Laporan_Penjualan_Burgerban_${new Date().toISOString().slice(0,10)}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     }
 
     /* 5. LAPORAN KEUANGAN & LABA RUGI */
@@ -1157,9 +1179,9 @@
       expenses.forEach(e => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td>${e.date}</td>
-          <td><span class="badge badge-warning">${e.category}</span></td>
-          <td>${e.note}</td>
+          <td>${escapeHtml(e.date)}</td>
+          <td><span class="badge badge-warning">${escapeHtml(e.category)}</span></td>
+          <td>${escapeHtml(e.note)}</td>
           <td><b>Rp ${(Number(e.amount) || 0).toLocaleString('id-ID')}</b></td>
         `;
         tbody.appendChild(tr);
@@ -1203,13 +1225,13 @@
         customerMap[name].totalSpend += (Number(o.total) || 0);
       });
 
-      window.customerListCache = Object.keys(customerMap).map(name => ({
+      customerListCache = Object.keys(customerMap).map(name => ({
         name,
         count: customerMap[name].count,
         totalSpend: customerMap[name].totalSpend
       }));
 
-      displayCustomerList(window.customerListCache);
+      displayCustomerList(customerListCache);
     }
 
     function displayCustomerList(list) {
@@ -1224,7 +1246,7 @@
       list.forEach(c => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><b>${c.name}</b></td>
+          <td><b>${escapeHtml(c.name)}</b></td>
           <td>${c.count} Kali Transaksi</td>
           <td>Rp ${(Number(c.totalSpend) || 0).toLocaleString('id-ID')}</td>
           <td><span class="${c.count > 3 ? 'badge badge-success' : 'badge badge-warning'}">${c.count > 3 ? 'Pelanggan Setia' : 'Reguler'}</span></td>
@@ -1235,7 +1257,7 @@
 
     function filterCustomerData() {
       const q = document.getElementById('searchCustomer').value.toLowerCase();
-      const filtered = (window.customerListCache || []).filter(c => c.name.toLowerCase().includes(q));
+      const filtered = (customerListCache || []).filter(c => (c.name || '').toLowerCase().includes(q));
       displayCustomerList(filtered);
     }
 
@@ -1258,10 +1280,10 @@
       purchases.forEach(p => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><b>${p.id}</b></td>
-          <td>${p.date}</td>
-          <td>${p.supplier}</td>
-          <td>${p.item}</td>
+          <td><b>${escapeHtml(p.id)}</b></td>
+          <td>${escapeHtml(p.date)}</td>
+          <td>${escapeHtml(p.supplier)}</td>
+          <td>${escapeHtml(p.item)}</td>
           <td>${p.qty} unit</td>
           <td>Rp ${(Number(p.total) || 0).toLocaleString('id-ID')}</td>
         `;
@@ -1287,7 +1309,6 @@
       const id = `PO-${Date.now().toString().slice(-4)}`;
       purchases.push({ id, date: new Date().toLocaleDateString('id-ID'), supplier, item, qty, total });
 
-      // Tambahkan ke stok live
       const key = item.toLowerCase();
       inventoryData[key] = (inventoryData[key] || 0) + qty;
       updateStockDisplay(inventoryData);
@@ -1310,13 +1331,13 @@
           ? `<span class="badge badge-success">0 (Sesuai)</span>` 
           : `<span class="badge badge-danger">${o.diff > 0 ? '+' : ''}${o.diff} unit</span>`;
         tr.innerHTML = `
-          <td>${o.date}</td>
-          <td><b>${o.item}</b></td>
+          <td>${escapeHtml(o.date)}</td>
+          <td><b>${escapeHtml(o.item)}</b></td>
           <td>${o.systemQty}</td>
           <td>${o.physicalQty}</td>
           <td>${diffBadge}</td>
-          <td>${o.officer}</td>
-          <td>${o.notes}</td>
+          <td>${escapeHtml(o.officer)}</td>
+          <td>${escapeHtml(o.notes)}</td>
         `;
         tbody.appendChild(tr);
       });
@@ -1351,7 +1372,6 @@
         notes: notes || '-'
       });
 
-      // Update penyesuaian stok live
       inventoryData[key] = physicalQty;
       updateStockDisplay(inventoryData);
 
@@ -1365,15 +1385,19 @@
       tbody.innerHTML = '';
       pinUsers.forEach(u => {
         const tr = document.createElement('tr');
-        const escapedName = u.name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
         tr.innerHTML = `
-          <td><b>${u.name}</b></td>
-          <td>${u.role}</td>
-          <td>${u.outlet}</td>
-          <td><code>${u.pin}</code></td>
-          <td><span class="badge badge-success">${u.status}</span></td>
-          <td><button class="btn btn-danger" onclick="confirmDeletePin(${u.id}, '${escapedName}')">🗑️ Hapus</button></td>
+          <td><b>${escapeHtml(u.name)}</b></td>
+          <td>${escapeHtml(u.role)}</td>
+          <td>${escapeHtml(u.outlet)}</td>
+          <td><code>${escapeHtml(u.pin)}</code></td>
+          <td><span class="badge badge-success">${escapeHtml(u.status)}</span></td>
+          <td><button class="btn btn-danger btn-delete-pin">🗑️ Hapus</button></td>
         `;
+
+        tr.querySelector('.btn-delete-pin').addEventListener('click', () => {
+          confirmDeletePin(u.id, u.name);
+        });
+
         tbody.appendChild(tr);
       });
     }
